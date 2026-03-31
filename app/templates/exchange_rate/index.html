@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>실시간 환율 모니터</title>
+  <script src="https://cdn.plot.ly/plotly-2.26.0.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --purple-1: #667eea;
+      --purple-2: #764ba2;
+      --bg: #f4f5f7;
+      --card-bg: #ffffff;
+      --text: #1a1a2e;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --radius: 12px;
+    }
+
+    html, body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      font-size: 15px;
+      line-height: 1.5;
+      min-height: 100dvh;
+      -webkit-text-size-adjust: 100%;
+      overflow-x: hidden;
+    }
+
+    /* ── Layout ── */
+    .page { max-width: 640px; margin: 0 auto; padding: 16px; }
+
+    /* ── Header ── */
+    .header {
+      text-align: center;
+      padding: 20px 0 12px;
+    }
+    .header h1 {
+      font-size: 1.4rem;
+      font-weight: 700;
+      background: linear-gradient(135deg, var(--purple-1), var(--purple-2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .header .subtitle { color: var(--muted); font-size: 0.8rem; margin-top: 2px; }
+    #clock { color: var(--muted); font-size: 0.85rem; margin-top: 6px; }
+
+    /* ── Card ── */
+    .card {
+      background: var(--card-bg);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: 0 1px 4px rgba(0,0,0,.06);
+    }
+    .card-title {
+      font-size: 0.8rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: .05em;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+
+    /* ── Range card ── */
+    .range-card {
+      background: linear-gradient(135deg, var(--purple-1), var(--purple-2));
+      color: #fff;
+      border-radius: var(--radius);
+      padding: 20px 16px;
+      margin-bottom: 14px;
+      text-align: center;
+    }
+    .range-card .label { font-size: 0.75rem; opacity: .75; text-transform: uppercase; letter-spacing: .06em; }
+    .range-card .big { font-size: 2rem; font-weight: 700; letter-spacing: -.5px; margin: 4px 0; }
+    .range-card .big span { font-size: 0.9rem; font-weight: 400; opacity: .85; margin-left: 4px; }
+    .range-row { display: flex; justify-content: space-around; margin-top: 14px; }
+    .range-item { text-align: center; }
+    .range-item .ri-label { font-size: 0.7rem; opacity: .7; }
+    .range-item .ri-val { font-size: 1rem; font-weight: 600; }
+    .range-item .ri-time { font-size: 0.75rem; opacity: .75; }
+
+    /* ── Stats table ── */
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th {
+      background: linear-gradient(135deg, var(--purple-1), var(--purple-2));
+      color: #fff;
+      padding: 10px 12px;
+      text-align: left;
+      font-weight: 600;
+      font-size: 0.8rem;
+    }
+    th:first-child { border-radius: 8px 0 0 0; }
+    th:last-child  { border-radius: 0 8px 0 0; }
+    td { padding: 10px 12px; border-bottom: 1px solid var(--border); }
+    tr:last-child td { border-bottom: none; }
+    tr:nth-child(even) td { background: #fafafa; }
+    .val-col { font-weight: 600; color: var(--text); }
+    .meta-col { color: var(--muted); font-size: 0.82rem; }
+
+    /* ── Chart containers ── */
+    .chart-wrap { width: 100%; overflow: hidden; }
+    .chart-wrap > div { max-width: 100% !important; }
+    .js-plotly-plot, .plotly { max-width: 100% !important; }
+
+    /* ── Refresh button ── */
+    .refresh-btn {
+      display: block;
+      width: 100%;
+      padding: 14px;
+      background: linear-gradient(135deg, var(--purple-1), var(--purple-2));
+      color: #fff;
+      border: none;
+      border-radius: var(--radius);
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      margin-top: 4px;
+      margin-bottom: 24px;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .refresh-btn:active { opacity: .85; }
+
+    /* ── Loading / Error ── */
+    #loading {
+      text-align: center;
+      padding: 48px 0;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+    .spinner {
+      width: 36px; height: 36px;
+      border: 3px solid var(--border);
+      border-top-color: var(--purple-1);
+      border-radius: 50%;
+      animation: spin .8s linear infinite;
+      margin: 0 auto 12px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    #error-msg {
+      display: none;
+      background: #fee2e2;
+      color: #b91c1c;
+      border-radius: var(--radius);
+      padding: 14px;
+      margin-bottom: 14px;
+      font-size: 0.9rem;
+    }
+
+    #main-content { display: none; }
+
+    /* ── No data notice ── */
+    .no-data {
+      text-align: center;
+      color: var(--muted);
+      padding: 20px 0;
+      font-size: 0.9rem;
+    }
+
+    /* ── Desktop tweaks ── */
+    @media (min-width: 480px) {
+      .range-card .big { font-size: 2.4rem; }
+      html, body { font-size: 16px; }
+    }
+  </style>
+</head>
+<body>
+<div class="page">
+
+  <!-- Header -->
+  <div class="header">
+    <h1>실시간 환율 모니터</h1>
+    <div class="subtitle">Exchange Rate Monitor · KRW/USD</div>
+    <div id="clock"></div>
+  </div>
+
+  <!-- Error -->
+  <div id="error-msg"></div>
+
+  <!-- Loading -->
+  <div id="loading">
+    <div class="spinner"></div>
+    데이터 불러오는 중…
+  </div>
+
+  <!-- Main content (hidden until data loads) -->
+  <div id="main-content">
+
+    <!-- Today's Range card -->
+    <div class="range-card" id="range-card">
+      <div class="label">현재 환율</div>
+      <div class="big" id="current-price">—</div>
+      <div class="range-row">
+        <div class="range-item">
+          <div class="ri-label">오늘 고가</div>
+          <div class="ri-val" id="today-high">—</div>
+          <div class="ri-time" id="today-high-time"></div>
+        </div>
+        <div class="range-item">
+          <div class="ri-label">오늘 저가</div>
+          <div class="ri-val" id="today-low">—</div>
+          <div class="ri-time" id="today-low-time"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Today's chart -->
+    <div class="card">
+      <div class="card-title">오늘 환율 추이</div>
+      <div class="chart-wrap">
+        <div id="chart-today"></div>
+        <div id="chart-today-empty" class="no-data" style="display:none">오늘 데이터 없음</div>
+      </div>
+    </div>
+
+    <!-- Stats table -->
+    <div class="card">
+      <div class="card-title">통계</div>
+      <table id="stats-table">
+        <thead>
+          <tr><th>항목</th><th>값</th><th>시간/날짜</th></tr>
+        </thead>
+        <tbody id="stats-body"></tbody>
+      </table>
+    </div>
+
+    <!-- 28-day trend chart -->
+    <div class="card">
+      <div class="card-title">4주 환율 추이 (일별 16:00 기준)</div>
+      <div class="chart-wrap">
+        <div id="chart-trend"></div>
+        <div id="chart-trend-empty" class="no-data" style="display:none">4주 데이터 없음</div>
+      </div>
+    </div>
+
+    <!-- Refresh -->
+    <button class="refresh-btn" onclick="loadData()">↻ &nbsp;새로고침</button>
+
+  </div><!-- /main-content -->
+</div><!-- /page -->
+
+<script>
+  // ── Clock ────────────────────────────────────────────────────────────────
+  function updateClock() {
+    const now = new Date();
+    const pad = n => String(n).padStart(2, '0');
+    document.getElementById('clock').textContent =
+      `${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())} ` +
+      `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+  }
+  updateClock();
+  setInterval(updateClock, 1000);
+
+  // ── Helpers ──────────────────────────────────────────────────────────────
+  function fmt(val, dec = 2) {
+    return val != null ? Number(val).toFixed(dec) : '—';
+  }
+
+  function chartLayout(title, containerId) {
+    const el = document.getElementById(containerId);
+    const w = el ? el.clientWidth : (window.innerWidth - 32);
+    return {
+      title: { text: title, font: { size: 13 }, pad: { t: 4 } },
+      xaxis: { showgrid: false, automargin: true },
+      yaxis: { automargin: true, tickformat: '.2f' },
+      hovermode: 'x unified',
+      template: 'plotly_white',
+      width: w,
+      height: 280,
+      margin: { l: 8, r: 8, t: 36, b: 8 },
+      legend: { orientation: 'h', y: 1.08 },
+      font: { size: 12 },
+    };
+  }
+
+  const PURPLE = '#667eea';
+  const PURPLE2 = '#764ba2';
+
+  // ── Render ────────────────────────────────────────────────────────────────
+  function render(d) {
+    const today  = d.today;
+    const stats  = d.stats;
+
+    // Current price card
+    if (today.current != null) {
+      document.getElementById('current-price').innerHTML =
+        `${fmt(today.current)} <span>원/달러</span>`;
+      document.getElementById('today-high').textContent = fmt(today.high);
+      document.getElementById('today-high-time').textContent = today.high_time || '';
+      document.getElementById('today-low').textContent = fmt(today.low);
+      document.getElementById('today-low-time').textContent = today.low_time || '';
+    } else {
+      document.getElementById('current-price').innerHTML = '<span style="font-size:1rem">오늘 데이터 없음</span>';
+    }
+
+    // ── Today's chart ──────────────────────────────────────────────────────
+    if (today.data && today.data.length > 0) {
+      const times  = today.data.map(p => p.time);
+      const prices = today.data.map(p => p.price);
+      Plotly.newPlot('chart-today', [{
+        x: times, y: prices,
+        mode: 'lines+markers',
+        name: 'KRW/USD',
+        line: { color: PURPLE, width: 2 },
+        marker: { size: today.data.length > 100 ? 2 : 5, color: PURPLE },
+        hovertemplate: '<b>%{x}</b><br>%{y:.2f} 원<extra></extra>',
+      }], chartLayout(`${today.date} 환율`, 'chart-today'), { displayModeBar: false, responsive: true });
+    } else {
+      document.getElementById('chart-today').style.display = 'none';
+      document.getElementById('chart-today-empty').style.display = 'block';
+    }
+
+    // ── Stats table ────────────────────────────────────────────────────────
+    const rows = [
+      ['현재 환율',   fmt(today.current),          today.current_time || '—'],
+      ['오늘 고가',   fmt(today.high),              today.high_time    || '—'],
+      ['오늘 저가',   fmt(today.low),               today.low_time     || '—'],
+      ['7일 평균',    fmt(stats.seven_day_avg),     stats.date_range   || '—'],
+      ['7일 고가',    fmt(stats.seven_day_high),    stats.seven_day_high_date || '—'],
+      ['7일 저가',    fmt(stats.seven_day_low),     stats.seven_day_low_date  || '—'],
+    ];
+    const tbody = document.getElementById('stats-body');
+    tbody.innerHTML = rows.map(([label, val, meta]) =>
+      `<tr><td>${label}</td><td class="val-col">${val}</td><td class="meta-col">${meta}</td></tr>`
+    ).join('');
+
+    // ── 4-week trend chart with MA5 / MA20 ────────────────────────────────
+    const trend = d.trend28;
+    if (trend && trend.length > 0) {
+      const allDates  = trend.map(p => p.date);
+      const allPrices = trend.map(p => p.price);
+
+      function ma(arr, n) {
+        return arr.map((_, i) =>
+          i < n - 1 ? null : arr.slice(i - n + 1, i + 1).reduce((s, v) => s + v, 0) / n
+        );
+      }
+      const ma5  = ma(allPrices, 5);
+      const ma20 = ma(allPrices, 20);
+
+      // Plotly xaxis range limits display to last 28 days; MA traces use full history
+      const layout = {
+        ...chartLayout('4주 추이 · MA5 · MA20', 'chart-trend'),
+        xaxis: { showgrid: false, automargin: true, range: [d.display_from, allDates[allDates.length - 1]] },
+      };
+
+      Plotly.newPlot('chart-trend', [
+        {
+          x: allDates, y: allPrices,
+          mode: 'lines+markers',
+          name: '일별 종가',
+          line: { color: PURPLE2, width: 2 },
+          marker: { size: 6, color: PURPLE2 },
+          hovertemplate: '<b>%{x}</b><br>종가: %{y:.2f} 원<extra></extra>',
+        },
+        {
+          x: allDates, y: ma5,
+          mode: 'lines',
+          name: 'MA 5',
+          line: { color: '#f59e0b', width: 2, dash: 'dot' },
+          hovertemplate: '<b>%{x}</b><br>MA5: %{y:.2f} 원<extra></extra>',
+        },
+        {
+          x: allDates, y: ma20,
+          mode: 'lines',
+          name: 'MA 20',
+          line: { color: '#10b981', width: 2, dash: 'dash' },
+          hovertemplate: '<b>%{x}</b><br>MA20: %{y:.2f} 원<extra></extra>',
+        },
+      ], layout, { displayModeBar: false, responsive: true });
+    } else {
+      document.getElementById('chart-trend').style.display = 'none';
+      document.getElementById('chart-trend-empty').style.display = 'block';
+    }
+  }
+
+  // ── Load ──────────────────────────────────────────────────────────────────
+  async function loadData() {
+    document.getElementById('main-content').style.display = 'none';
+    document.getElementById('loading').style.display = 'block';
+    document.getElementById('error-msg').style.display = 'none';
+
+    try {
+      const res = await fetch('/exchange_rate/api/data');
+      if (!res.ok) throw new Error(`서버 오류 (${res.status})`);
+      const data = await res.json();
+      document.getElementById('loading').style.display = 'none';
+      document.getElementById('main-content').style.display = 'block';
+      requestAnimationFrame(() => render(data));
+    } catch (err) {
+      document.getElementById('loading').style.display = 'none';
+      const errEl = document.getElementById('error-msg');
+      errEl.textContent = '데이터를 불러오지 못했습니다: ' + err.message;
+      errEl.style.display = 'block';
+      document.getElementById('main-content').style.display = 'block';
+    }
+  }
+
+  // Auto-load on page open
+  loadData();
+</script>
+</body>
+</html>

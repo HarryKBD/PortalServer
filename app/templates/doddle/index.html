@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#6C3DE0" />
+  <title>Doddle — 마케팅의 새로운 기준</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    :root {
+      --purple: #6C3DE0;
+      --indigo: #4F46E5;
+      --pink:   #EC4899;
+      --cyan:   #06B6D4;
+      --gold:   #F59E0B;
+      --dark:   #0F0B1E;
+      --card:   #1A1535;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: var(--dark);
+      color: #fff;
+      overflow-x: hidden;
+    }
+
+    /* ── HERO ── */
+    .hero {
+      min-height: 100svh;
+      background: linear-gradient(135deg, #0F0B1E 0%, #1E0B3E 50%, #0B1A3E 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 60px 24px 80px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .hero::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 80% 50% at 50% -20%, rgba(108,61,224,.45), transparent),
+        radial-gradient(ellipse 60% 40% at 80% 100%, rgba(236,72,153,.25), transparent),
+        radial-gradient(ellipse 50% 35% at 10% 80%, rgba(6,182,212,.2), transparent);
+      pointer-events: none;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(108,61,224,.25);
+      border: 1px solid rgba(108,61,224,.5);
+      border-radius: 999px;
+      padding: 6px 16px;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: .04em;
+      color: #C4B5FD;
+      margin-bottom: 28px;
+      backdrop-filter: blur(8px);
+    }
+    .badge span { font-size: 16px; }
+
+    .hero h1 {
+      font-size: clamp(2.4rem, 9vw, 4rem);
+      font-weight: 800;
+      line-height: 1.1;
+      letter-spacing: -.02em;
+      margin-bottom: 20px;
+      position: relative;
+    }
+
+    .gradient-text {
+      background: linear-gradient(90deg, #A78BFA, #EC4899, #06B6D4);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .hero p {
+      font-size: 1rem;
+      color: #A0AEC0;
+      line-height: 1.7;
+      max-width: 340px;
+      margin-bottom: 40px;
+    }
+
+    .cta-group {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      width: 100%;
+      max-width: 320px;
+    }
+
+    .btn-primary {
+      display: block;
+      width: 100%;
+      padding: 16px;
+      background: linear-gradient(135deg, var(--purple), var(--pink));
+      border: none;
+      border-radius: 14px;
+      color: #fff;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      text-decoration: none;
+      box-shadow: 0 8px 30px rgba(108,61,224,.45);
+      transition: transform .15s, box-shadow .15s;
+      letter-spacing: .01em;
+    }
+    .btn-primary:active { transform: scale(.97); box-shadow: 0 4px 15px rgba(108,61,224,.3); }
+
+    .btn-secondary {
+      display: block;
+      width: 100%;
+      padding: 15px;
+      background: transparent;
+      border: 1.5px solid rgba(255,255,255,.2);
+      border-radius: 14px;
+      color: #E2E8F0;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      backdrop-filter: blur(8px);
+      transition: border-color .15s, background .15s;
+    }
+    .btn-secondary:active { background: rgba(255,255,255,.08); }
+
+    .scroll-hint {
+      position: absolute;
+      bottom: 28px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      color: #4A5568;
+      letter-spacing: .06em;
+    }
+    .scroll-hint .arrow { font-size: 18px; animation: bounce 1.5s infinite; }
+    @keyframes bounce { 0%,100%{transform:translateY(0)} 50%{transform:translateY(5px)} }
+
+    /* ── STATS ── */
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1px;
+      background: rgba(255,255,255,.06);
+      border-top: 1px solid rgba(255,255,255,.06);
+      border-bottom: 1px solid rgba(255,255,255,.06);
+    }
+    .stat {
+      background: var(--dark);
+      padding: 24px 12px;
+      text-align: center;
+    }
+    .stat-value {
+      font-size: 1.6rem;
+      font-weight: 800;
+      background: linear-gradient(90deg, #A78BFA, #EC4899);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .stat-label { font-size: 11px; color: #718096; margin-top: 4px; }
+
+    /* ── SECTION COMMON ── */
+    section { padding: 60px 24px; }
+    .section-label {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+      color: var(--cyan);
+      margin-bottom: 12px;
+    }
+    .section-title {
+      font-size: clamp(1.6rem, 6vw, 2.2rem);
+      font-weight: 800;
+      line-height: 1.2;
+      margin-bottom: 14px;
+    }
+    .section-desc {
+      font-size: .95rem;
+      color: #718096;
+      line-height: 1.7;
+      margin-bottom: 36px;
+    }
+
+    /* ── FEATURES ── */
+    .features { background: linear-gradient(180deg, var(--dark) 0%, #130F28 100%); }
+    .feature-grid { display: flex; flex-direction: column; gap: 16px; }
+    .feature-card {
+      background: var(--card);
+      border: 1px solid rgba(255,255,255,.07);
+      border-radius: 20px;
+      padding: 24px;
+      position: relative;
+      overflow: hidden;
+      transition: transform .2s;
+    }
+    .feature-card:active { transform: scale(.98); }
+    .feature-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 2px;
+      border-radius: 2px 2px 0 0;
+    }
+    .feature-card.c1::before { background: linear-gradient(90deg, var(--purple), var(--pink)); }
+    .feature-card.c2::before { background: linear-gradient(90deg, var(--cyan), var(--indigo)); }
+    .feature-card.c3::before { background: linear-gradient(90deg, var(--gold), var(--pink)); }
+    .feature-card.c4::before { background: linear-gradient(90deg, var(--pink), var(--purple)); }
+
+    .feature-icon {
+      width: 48px; height: 48px;
+      border-radius: 14px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 22px;
+      margin-bottom: 16px;
+    }
+    .c1 .feature-icon { background: rgba(108,61,224,.2); }
+    .c2 .feature-icon { background: rgba(6,182,212,.2); }
+    .c3 .feature-icon { background: rgba(245,158,11,.2); }
+    .c4 .feature-icon { background: rgba(236,72,153,.2); }
+
+    .feature-card h3 { font-size: 1.05rem; font-weight: 700; margin-bottom: 8px; }
+    .feature-card p { font-size: .875rem; color: #718096; line-height: 1.6; }
+
+    /* ── HOW IT WORKS ── */
+    .how { background: #0A0818; }
+    .steps { display: flex; flex-direction: column; gap: 0; }
+    .step {
+      display: flex;
+      gap: 20px;
+      padding: 24px 0;
+      border-bottom: 1px solid rgba(255,255,255,.05);
+    }
+    .step:last-child { border-bottom: none; }
+    .step-num {
+      flex-shrink: 0;
+      width: 40px; height: 40px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--purple), var(--pink));
+      display: flex; align-items: center; justify-content: center;
+      font-size: .8rem; font-weight: 800;
+      box-shadow: 0 4px 16px rgba(108,61,224,.4);
+    }
+    .step-content h4 { font-size: 1rem; font-weight: 700; margin-bottom: 6px; }
+    .step-content p { font-size: .875rem; color: #718096; line-height: 1.6; }
+
+    /* ── PRICING ── */
+    .pricing { background: linear-gradient(180deg, #130F28 0%, var(--dark) 100%); }
+    .plan-grid { display: flex; flex-direction: column; gap: 16px; }
+    .plan-card {
+      background: var(--card);
+      border: 1px solid rgba(255,255,255,.07);
+      border-radius: 20px;
+      padding: 28px 24px;
+      position: relative;
+    }
+    .plan-card.popular {
+      border-color: var(--purple);
+      box-shadow: 0 0 0 1px var(--purple), 0 16px 48px rgba(108,61,224,.3);
+    }
+    .popular-badge {
+      position: absolute;
+      top: -12px; left: 50%; transform: translateX(-50%);
+      background: linear-gradient(90deg, var(--purple), var(--pink));
+      border-radius: 999px;
+      padding: 4px 16px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: .04em;
+      white-space: nowrap;
+    }
+    .plan-name { font-size: .85rem; font-weight: 600; color: #718096; margin-bottom: 8px; }
+    .plan-price {
+      font-size: 2.2rem;
+      font-weight: 800;
+      margin-bottom: 4px;
+    }
+    .plan-price span { font-size: 1rem; font-weight: 500; color: #718096; }
+    .plan-desc { font-size: .85rem; color: #718096; margin-bottom: 24px; }
+    .plan-features { list-style: none; display: flex; flex-direction: column; gap: 10px; margin-bottom: 28px; }
+    .plan-features li {
+      display: flex; align-items: center; gap: 10px;
+      font-size: .875rem; color: #CBD5E0;
+    }
+    .plan-features li::before { content: '✓'; color: #A78BFA; font-weight: 700; flex-shrink: 0; }
+    .btn-plan {
+      display: block; width: 100%;
+      padding: 14px;
+      border-radius: 12px;
+      font-size: .95rem; font-weight: 700;
+      text-align: center;
+      text-decoration: none;
+      cursor: pointer;
+      transition: opacity .15s;
+    }
+    .btn-plan:active { opacity: .8; }
+    .btn-plan.filled {
+      background: linear-gradient(135deg, var(--purple), var(--pink));
+      color: #fff;
+      border: none;
+      box-shadow: 0 6px 24px rgba(108,61,224,.4);
+    }
+    .btn-plan.outline {
+      background: transparent;
+      color: #E2E8F0;
+      border: 1.5px solid rgba(255,255,255,.15);
+    }
+
+    /* ── TESTIMONIALS ── */
+    .testimonials { background: #0A0818; }
+    .testi-scroll {
+      display: flex;
+      gap: 16px;
+      overflow-x: auto;
+      padding-bottom: 8px;
+      scroll-snap-type: x mandatory;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+    }
+    .testi-scroll::-webkit-scrollbar { display: none; }
+    .testi-card {
+      flex-shrink: 0;
+      width: 280px;
+      background: var(--card);
+      border: 1px solid rgba(255,255,255,.07);
+      border-radius: 20px;
+      padding: 24px;
+      scroll-snap-align: start;
+    }
+    .stars { color: var(--gold); font-size: .9rem; margin-bottom: 12px; letter-spacing: 2px; }
+    .testi-text { font-size: .875rem; color: #CBD5E0; line-height: 1.7; margin-bottom: 20px; }
+    .testi-author { display: flex; align-items: center; gap: 12px; }
+    .avatar {
+      width: 40px; height: 40px;
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 18px;
+      flex-shrink: 0;
+    }
+    .author-info .name { font-size: .875rem; font-weight: 700; }
+    .author-info .role { font-size: .75rem; color: #718096; }
+
+    /* ── CTA BOTTOM ── */
+    .cta-bottom {
+      padding: 70px 24px;
+      text-align: center;
+      background: linear-gradient(135deg, #1E0B3E 0%, #0B1A3E 100%);
+      position: relative;
+      overflow: hidden;
+    }
+    .cta-bottom::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(ellipse 80% 60% at 50% 50%, rgba(108,61,224,.3), transparent);
+      pointer-events: none;
+    }
+    .cta-bottom h2 { font-size: clamp(1.6rem, 6vw, 2rem); font-weight: 800; margin-bottom: 14px; line-height: 1.2; }
+    .cta-bottom p { font-size: .95rem; color: #718096; margin-bottom: 36px; line-height: 1.7; }
+
+    /* ── FOOTER ── */
+    footer {
+      background: #060411;
+      padding: 32px 24px;
+      text-align: center;
+      border-top: 1px solid rgba(255,255,255,.05);
+    }
+    .footer-logo { font-size: 1.4rem; font-weight: 800; margin-bottom: 12px; }
+    footer p { font-size: .8rem; color: #4A5568; line-height: 1.6; }
+    .footer-links {
+      display: flex; justify-content: center; gap: 24px;
+      margin: 16px 0;
+    }
+    .footer-links a { font-size: .8rem; color: #718096; text-decoration: none; }
+
+    /* ── FLOATING ORBS ── */
+    .orb {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(60px);
+      pointer-events: none;
+      opacity: .35;
+    }
+    .orb1 { width: 300px; height: 300px; background: var(--purple); top: -80px; right: -80px; }
+    .orb2 { width: 200px; height: 200px; background: var(--pink); bottom: 60px; left: -60px; }
+    .orb3 { width: 150px; height: 150px; background: var(--cyan); top: 40%; right: -40px; }
+  </style>
+</head>
+<body>
+
+<!-- ── HERO ── -->
+<section class="hero">
+  <div class="orb orb1"></div>
+  <div class="orb orb2"></div>
+  <div class="orb orb3"></div>
+
+  <div class="badge"><span>⚡</span> AI 기반 마케팅 플랫폼 #1</div>
+
+  <h1>
+    마케팅을<br>
+    <span class="gradient-text">다음 레벨로</span><br>
+    끌어올리세요
+  </h1>
+
+  <p>Doddle은 AI가 자동으로 캠페인을 최적화하고, 고객 여정을 분석하며, ROI를 극대화하는 올인원 마케팅 플랫폼입니다.</p>
+
+  <div class="cta-group">
+    <a href="#pricing" class="btn-primary">지금 무료로 시작하기 →</a>
+    <a href="#features" class="btn-secondary">기능 살펴보기</a>
+  </div>
+
+  <div class="scroll-hint">
+    <div class="arrow">↓</div>
+    SCROLL
+  </div>
+</section>
+
+<!-- ── STATS ── -->
+<div class="stats">
+  <div class="stat">
+    <div class="stat-value">98%</div>
+    <div class="stat-label">고객 만족도</div>
+  </div>
+  <div class="stat">
+    <div class="stat-value">3.2×</div>
+    <div class="stat-label">평균 ROI 향상</div>
+  </div>
+  <div class="stat">
+    <div class="stat-value">50K+</div>
+    <div class="stat-label">활성 브랜드</div>
+  </div>
+</div>
+
+<!-- ── FEATURES ── -->
+<section class="features" id="features">
+  <p class="section-label">핵심 기능</p>
+  <h2 class="section-title">마케팅의 모든 것을<br>한 곳에서</h2>
+  <p class="section-desc">복잡한 마케팅 도구를 통합하고, AI가 최적의 전략을 자동으로 실행합니다.</p>
+
+  <div class="feature-grid">
+    <div class="feature-card c1">
+      <div class="feature-icon">🤖</div>
+      <h3>AI 캠페인 자동화</h3>
+      <p>머신러닝이 수천 개의 광고 변수를 실시간으로 최적화해 최대 ROI를 달성합니다.</p>
+    </div>
+    <div class="feature-card c2">
+      <div class="feature-icon">📊</div>
+      <h3>실시간 분석 대시보드</h3>
+      <p>고객 행동 데이터를 즉시 시각화하고, 인사이트 기반 의사결정을 지원합니다.</p>
+    </div>
+    <div class="feature-card c3">
+      <div class="feature-icon">🎯</div>
+      <h3>정밀 타겟팅</h3>
+      <p>500+ 데이터 포인트로 구축된 초정밀 오디언스 세그멘테이션으로 전환율을 높이세요.</p>
+    </div>
+    <div class="feature-card c4">
+      <div class="feature-icon">💬</div>
+      <h3>옴니채널 메시징</h3>
+      <p>카카오, 문자, 이메일, 푸시를 하나의 플로우로 연결해 일관된 고객 경험을 만듭니다.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ── HOW IT WORKS ── -->
+<section class="how" id="how">
+  <p class="section-label">사용 방법</p>
+  <h2 class="section-title">3단계로 바로<br>시작하세요</h2>
+  <p class="section-desc">복잡한 설정 없이 5분이면 첫 캠페인을 론칭할 수 있습니다.</p>
+
+  <div class="steps">
+    <div class="step">
+      <div class="step-num">01</div>
+      <div class="step-content">
+        <h4>계정 연결</h4>
+        <p>기존 광고 계정(메타, 구글, 카카오)을 클릭 한 번으로 연결하세요. 데이터가 자동으로 동기화됩니다.</p>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">02</div>
+      <div class="step-content">
+        <h4>목표 설정</h4>
+        <p>브랜드 인지도, 리드 생성, 구매 전환 등 목표를 선택하면 AI가 최적 전략을 수립합니다.</p>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">03</div>
+      <div class="step-content">
+        <h4>자동 최적화</h4>
+        <p>캠페인이 실행되는 동안 AI가 24시간 성과를 모니터링하고 예산을 자동 재배분합니다.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ── PRICING ── -->
+<section class="pricing" id="pricing">
+  <p class="section-label">요금제</p>
+  <h2 class="section-title">비즈니스에 맞는<br>플랜을 선택하세요</h2>
+  <p class="section-desc">모든 플랜은 14일 무료 체험이 가능합니다. 언제든지 취소 가능.</p>
+
+  <div class="plan-grid">
+    <div class="plan-card">
+      <div class="plan-name">STARTER</div>
+      <div class="plan-price">₩49,000<span>/월</span></div>
+      <div class="plan-desc">소규모 비즈니스를 위한 시작 플랜</div>
+      <ul class="plan-features">
+        <li>월 캠페인 5개</li>
+        <li>기본 AI 최적화</li>
+        <li>이메일 + 문자 채널</li>
+        <li>분석 리포트 (주간)</li>
+        <li>이메일 지원</li>
+      </ul>
+      <a href="#" class="btn-plan outline">무료로 체험하기</a>
+    </div>
+
+    <div class="plan-card popular">
+      <div class="popular-badge">🔥 가장 인기</div>
+      <div class="plan-name">GROWTH</div>
+      <div class="plan-price">₩149,000<span>/월</span></div>
+      <div class="plan-desc">성장 단계 기업을 위한 완성형 플랜</div>
+      <ul class="plan-features">
+        <li>무제한 캠페인</li>
+        <li>풀 AI 자동화 엔진</li>
+        <li>전 채널 (카카오 포함)</li>
+        <li>실시간 분석 대시보드</li>
+        <li>A/B 테스트 자동화</li>
+        <li>전담 CS 매니저</li>
+      </ul>
+      <a href="#" class="btn-plan filled">지금 시작하기 →</a>
+    </div>
+
+    <div class="plan-card">
+      <div class="plan-name">ENTERPRISE</div>
+      <div class="plan-price">문의<span></span></div>
+      <div class="plan-desc">대기업 맞춤 엔터프라이즈 솔루션</div>
+      <ul class="plan-features">
+        <li>전용 AI 모델 학습</li>
+        <li>커스텀 채널 연동</li>
+        <li>SLA 99.99% 보장</li>
+        <li>온사이트 교육 지원</li>
+        <li>전용 인프라 제공</li>
+      </ul>
+      <a href="#" class="btn-plan outline">영업팀 문의</a>
+    </div>
+  </div>
+</section>
+
+<!-- ── TESTIMONIALS ── -->
+<section class="testimonials" id="reviews">
+  <p class="section-label">고객 후기</p>
+  <h2 class="section-title">실제 고객들의<br>성공 스토리</h2>
+  <p class="section-desc">Doddle로 마케팅을 혁신한 50,000+ 브랜드의 이야기를 들어보세요.</p>
+
+  <div class="testi-scroll">
+    <div class="testi-card">
+      <div class="stars">★★★★★</div>
+      <p class="testi-text">"3개월 만에 광고 ROAS가 2.8배 향상됐어요. AI가 알아서 최적화해주니 팀 리소스를 아낄 수 있었습니다."</p>
+      <div class="testi-author">
+        <div class="avatar" style="background:rgba(108,61,224,.2)">👩</div>
+        <div class="author-info">
+          <div class="name">김지연</div>
+          <div class="role">CMO, 스타일커머스</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="testi-card">
+      <div class="stars">★★★★★</div>
+      <p class="testi-text">"카카오부터 인스타까지 한 대시보드에서 보니 정말 편해요. 데이터 취합에 쓰던 시간이 80% 줄었습니다."</p>
+      <div class="testi-author">
+        <div class="avatar" style="background:rgba(6,182,212,.2)">👨</div>
+        <div class="author-info">
+          <div class="name">박민준</div>
+          <div class="role">마케팅팀장, 푸드테크 스타트업</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="testi-card">
+      <div class="stars">★★★★★</div>
+      <p class="testi-text">"A/B 테스트를 AI가 자동으로 돌려주니 신기해요. 덕분에 신규 고객 획득 비용이 40% 낮아졌습니다."</p>
+      <div class="testi-author">
+        <div class="avatar" style="background:rgba(245,158,11,.2)">👩</div>
+        <div class="author-info">
+          <div class="name">이수빈</div>
+          <div class="role">그로스 마케터, 핀테크 기업</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ── CTA BOTTOM ── -->
+<section class="cta-bottom">
+  <h2>지금 바로<br><span class="gradient-text">성장을 시작하세요</span></h2>
+  <p>14일 무료 체험, 신용카드 불필요.<br>언제든지 취소 가능합니다.</p>
+  <div class="cta-group" style="margin:0 auto">
+    <a href="#" class="btn-primary">무료로 시작하기 — 14일 체험</a>
+    <a href="/doddle/demo" class="btn-secondary">데모 예약하기</a>
+  </div>
+</section>
+
+<!-- ── FOOTER ── -->
+<footer>
+  <div class="footer-logo"><span class="gradient-text">Doddle</span></div>
+  <div class="footer-links">
+    <a href="#">이용약관</a>
+    <a href="#">개인정보처리방침</a>
+    <a href="#">고객센터</a>
+  </div>
+  <p>© 2026 Doddle Inc. All rights reserved.<br>서울특별시 강남구 테헤란로 123</p>
+</footer>
+
+</body>
+</html>
