@@ -2,6 +2,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.templating import Jinja2Templates
 import sqlite3
+import requests as req
 from datetime import datetime, timedelta, date
 from collections import defaultdict
 
@@ -131,7 +132,7 @@ async def exchange_rate_data():
     conn.close()
 
     return {
-        "generated_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        "generated_at": datetime.now().strftime("%Y-%m-%d %H:%M"),
         "today": {
             "data": today_data,
             "high": today_high,
@@ -152,4 +153,45 @@ async def exchange_rate_data():
         },
         "trend28": trend_28,
         "display_from": str(start_28),
+    }
+
+
+_NAVER_EXCHANGE_API = (
+    "https://api.stock.naver.com/marketindex/exchange"
+    "?category=exchange&page=1&pageSize=100"
+)
+_NAVER_HEADERS = {
+    "User-Agent": (
+        "Mozilla/5.0 (iPhone; CPU iPhone OS 16_0 like Mac OS X) "
+        "AppleWebKit/605.1.15"
+    ),
+    "Referer": "https://m.stock.naver.com/",
+}
+
+
+@router.get("/api/global")
+def exchange_rate_global():
+    """Fetch global exchange rates from Naver Finance API."""
+    try:
+        resp = req.get(_NAVER_EXCHANGE_API, headers=_NAVER_HEADERS, timeout=10)
+        resp.raise_for_status()
+        data = resp.json()
+    except req.RequestException as e:
+        return JSONResponse(status_code=502, content={"error": str(e)})
+
+    items = []
+    for item in data.get("normalList", []):
+        ftype = (item.get("fluctuationsType") or {}).get("name", "UNCHANGED")
+        items.append({
+            "code": item.get("symbolCode", ""),
+            "name": item.get("name", ""),
+            "price": item.get("closePrice", ""),
+            "change": item.get("fluctuations", ""),
+            "change_ratio": item.get("fluctuationsRatio", ""),
+            "direction": ftype,
+        })
+
+    return {
+        "generated_at": datetime.now().strftime("%Y-%m-%d %H:%M"),
+        "items": items,
     }

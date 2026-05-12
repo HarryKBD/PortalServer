@@ -1,3 +1,3 @@
 #!/bin/bash
-cd "$(dirname "$0")"
-./venv/bin/uvicorn main:app --host 0.0.0.0 --port 8932 --reload
+cd /Users/keybd/work/PortalServer
+/Users/keybd/.local/bin/uv run uvicorn main:app --host 0.0.0.0 --port 8932
