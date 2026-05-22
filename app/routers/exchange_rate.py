@@ -51,9 +51,10 @@ async def exchange_rate_page(request: Request):
 async def exchange_rate_data():
     conn = get_db()
     today = date.today()
-    start_7 = today - timedelta(days=6)
-    start_28 = today - timedelta(days=27)   # display range
-    start_ma = today - timedelta(days=59)   # extra history for MA20 calculation
+    start_7  = today - timedelta(days=6)
+    start_28 = today - timedelta(days=27)   # 4주 표시 범위
+    start_60 = today - timedelta(days=59)   # 60일 표시 범위
+    start_ma = today - timedelta(days=89)   # MA20 계산용 여분 포함 90일
 
     # ── Today's intraday data ────────────────────────────────────────────────
     today_rows = conn.execute(
@@ -126,8 +127,8 @@ async def exchange_rate_data():
         [d for d in [find_closest_16(recs) for recs in by_day_trend.values() if recs] if d],
         key=lambda x: x["query_time"],
     )
-    # Return all points (for MA calculation); display_from marks the 28-day boundary
-    trend_28 = [{"date": d["day"], "price": d["price"]} for d in daily_trend]
+    # Full history array (120 days); display boundaries sent separately
+    trend_all = [{"date": d["day"], "price": d["price"]} for d in daily_trend]
 
     conn.close()
 
@@ -151,8 +152,9 @@ async def exchange_rate_data():
             "seven_day_low_date": seven_low_date,
             "date_range": f"{start_7} ~ {today}",
         },
-        "trend28": trend_28,
+        "trend_all": trend_all,
         "display_from": str(start_28),
+        "display_from_60": str(start_60),
     }
 
 

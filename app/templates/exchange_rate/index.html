@@ -322,6 +322,15 @@
         </div>
       </div>
 
+      <!-- 60-day trend chart -->
+      <div class="card">
+        <div class="card-title">60일 환율 추이 (일별 16:00 기준)</div>
+        <div class="chart-wrap">
+          <div id="chart-60"></div>
+          <div id="chart-60-empty" class="no-data" style="display:none">60일 데이터 없음</div>
+        </div>
+      </div>
+
       <button class="refresh-btn" onclick="loadData()">↻ &nbsp;새로고침</button>
 
     </div><!-- /main-content -->
@@ -388,16 +397,14 @@
     return val != null ? Number(val).toFixed(dec) : '—';
   }
 
-  function chartLayout(title, containerId) {
-    const el = document.getElementById(containerId);
-    const w = el ? el.clientWidth : (window.innerWidth - 32);
+  function chartLayout(title) {
     return {
       title: { text: title, font: { size: 13 }, pad: { t: 4 } },
       xaxis: { showgrid: false, automargin: true },
       yaxis: { automargin: true, tickformat: '.2f' },
       hovermode: 'x unified',
       template: 'plotly_white',
-      width: w,
+      autosize: true,
       height: 280,
       margin: { l: 8, r: 8, t: 36, b: 8 },
       legend: { orientation: 'h', y: 1.08 },
@@ -455,7 +462,7 @@
         line: { color: PURPLE, width: 2 },
         marker: { size: today.data.length > 100 ? 2 : 5, color: PURPLE },
         hovertemplate: '<b>%{x}</b><br>%{y:.2f} 원<extra></extra>',
-      }], chartLayout(`${today.date} 환율`, 'chart-today'), { displayModeBar: false, responsive: true });
+      }], chartLayout(`${today.date} 환율`), { displayModeBar: false, responsive: true });
     } else {
       document.getElementById('chart-today').style.display = 'none';
       document.getElementById('chart-today-empty').style.display = 'block';
@@ -474,51 +481,79 @@
       `<tr><td>${label}</td><td class="val-col">${val}</td><td class="meta-col">${meta}</td></tr>`
     ).join('');
 
-    const trend = d.trend28;
-    if (trend && trend.length > 0) {
-      const allDates  = trend.map(p => p.date);
-      const allPrices = trend.map(p => p.price);
+    function ma(arr, n) {
+      return arr.map((_, i) =>
+        i < n - 1 ? null : arr.slice(i - n + 1, i + 1).reduce((s, v) => s + v, 0) / n
+      );
+    }
 
-      function ma(arr, n) {
-        return arr.map((_, i) =>
-          i < n - 1 ? null : arr.slice(i - n + 1, i + 1).reduce((s, v) => s + v, 0) / n
-        );
+    function renderTrendChart(containerId, emptyId, allDates, allPrices, fromDate, title, endDate) {
+      const startIdx = allDates.findIndex(d => d >= fromDate);
+      if (startIdx === -1) {
+        document.getElementById(containerId).style.display = 'none';
+        document.getElementById(emptyId).style.display = 'block';
+        return;
       }
-      const ma5  = ma(allPrices, 5);
-      const ma20 = ma(allPrices, 20);
+      // Calculate MA on full history, then slice to display window
+      const ma5full  = ma(allPrices, 5);
+      const ma20full = ma(allPrices, 20);
 
-      const layout = {
-        ...chartLayout('4주 추이 · MA5 · MA20', 'chart-trend'),
-        xaxis: { showgrid: false, automargin: true, range: [d.display_from, allDates[allDates.length - 1]] },
+      const dates  = allDates.slice(startIdx);
+      const prices = allPrices.slice(startIdx);
+      const ma5    = ma5full.slice(startIdx);
+      const ma20   = ma20full.slice(startIdx);
+
+      const markerSize = dates.length > 50 ? 3 : 6;
+      const xaxis = {
+        showgrid: false,
+        automargin: true,
+        type: 'date',
+        range: [fromDate, endDate || dates[dates.length - 1]],
       };
+      const layout = { ...chartLayout(title), xaxis };
 
-      Plotly.newPlot('chart-trend', [
+      Plotly.newPlot(containerId, [
         {
-          x: allDates, y: allPrices,
+          x: dates, y: prices,
           mode: 'lines+markers',
+          connectgaps: false,
           name: '일별 종가',
           line: { color: PURPLE2, width: 2 },
-          marker: { size: 6, color: PURPLE2 },
+          marker: { size: markerSize, color: PURPLE2 },
           hovertemplate: '<b>%{x}</b><br>종가: %{y:.2f} 원<extra></extra>',
         },
         {
-          x: allDates, y: ma5,
+          x: dates, y: ma5,
           mode: 'lines',
+          connectgaps: false,
           name: 'MA 5',
           line: { color: '#f59e0b', width: 2, dash: 'dot' },
           hovertemplate: '<b>%{x}</b><br>MA5: %{y:.2f} 원<extra></extra>',
         },
         {
-          x: allDates, y: ma20,
+          x: dates, y: ma20,
           mode: 'lines',
+          connectgaps: false,
           name: 'MA 20',
           line: { color: '#10b981', width: 2, dash: 'dash' },
           hovertemplate: '<b>%{x}</b><br>MA20: %{y:.2f} 원<extra></extra>',
         },
       ], layout, { displayModeBar: false, responsive: true });
+    }
+
+    const trend = d.trend_all;
+    if (trend && trend.length > 0) {
+      const allDates  = trend.map(p => p.date);
+      const allPrices = trend.map(p => p.price);
+      const todayStr  = new Date().toISOString().slice(0, 10);
+      renderTrendChart('chart-trend', 'chart-trend-empty', allDates, allPrices, d.display_from,    '4주 추이 · MA5 · MA20',  todayStr);
+      renderTrendChart('chart-60',    'chart-60-empty',    allDates, allPrices, d.display_from_60, '60일 추이 · MA5 · MA20', todayStr);
+      setTimeout(() => window.dispatchEvent(new Event('resize')), 50);
     } else {
       document.getElementById('chart-trend').style.display = 'none';
       document.getElementById('chart-trend-empty').style.display = 'block';
+      document.getElementById('chart-60').style.display = 'none';
+      document.getElementById('chart-60-empty').style.display = 'block';
     }
   }
 
