@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Flight Monitor · 상세</title>
+  <script src="https://cdn.plot.ly/plotly-2.26.0.min.js"></script>
+  <style>
+    *,*::before,*::after { box-sizing:border-box; margin:0; padding:0; }
+    :root {
+      --bg:#f4f5f7; --card:#fff; --text:#1a1a2e; --muted:#6b7280;
+      --border:#e5e7eb; --radius:12px; --accent:#2563eb; --accent-2:#1d4ed8;
+      --good:#16a34a; --warn:#d97706; --bad:#dc2626;
+    }
+    html,body { background:var(--bg); color:var(--text);
+      font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,
+                   "Apple SD Gothic Neo","Noto Sans KR",sans-serif;
+      font-size:15px; line-height:1.5; min-height:100dvh; }
+    .page { max-width:920px; margin:0 auto; padding:16px; }
+    .header { display:flex; align-items:center; gap:12px; padding:12px 0 16px; flex-wrap:wrap; }
+    .header h1 { font-size:1.3rem; font-weight:700; color:var(--accent); }
+    .header .sub { color:var(--muted); font-size:.8rem; }
+    .back { color:var(--accent); text-decoration:none; font-size:.85rem;
+            padding:6px 10px; border-radius:8px; background:rgba(37,99,235,.08); }
+    .actions { margin-left:auto; display:flex; gap:8px; }
+    .btn { padding:8px 14px; border-radius:8px; border:none; cursor:pointer;
+           font-size:.85rem; font-weight:600; }
+    .btn.primary { background:var(--accent); color:#fff; }
+    .btn.primary:hover { background:var(--accent-2); }
+    .btn.secondary { background:rgba(37,99,235,.08); color:var(--accent); }
+
+    .summary { display:grid; grid-template-columns:repeat(auto-fit, minmax(140px,1fr));
+               gap:10px; margin-bottom:14px; }
+    .stat { background:var(--card); border-radius:var(--radius); padding:12px 14px;
+            box-shadow:0 1px 4px rgba(0,0,0,.06); }
+    .stat .k { color:var(--muted); font-size:.72rem; text-transform:uppercase; letter-spacing:.5px; }
+    .stat .v { font-size:1.2rem; font-weight:700; margin-top:4px; }
+    .stat .v.good { color:var(--good); }
+    .stat .v.warn { color:var(--warn); }
+    .stat .v small { font-size:.7rem; font-weight:500; color:var(--muted); margin-left:4px; }
+
+    .panel { background:var(--card); border-radius:var(--radius); padding:16px;
+             box-shadow:0 1px 4px rgba(0,0,0,.06); margin-bottom:14px; }
+    .panel h2 { font-size:1rem; margin-bottom:10px; color:var(--accent-2); }
+    #chart { width:100%; height:340px; }
+
+    .toolbar { display:flex; gap:10px; margin-bottom:10px; flex-wrap:wrap; align-items:center; }
+    .toolbar label { color:var(--muted); font-size:.85rem; }
+    .toolbar select { padding:6px 10px; border:1px solid var(--border); border-radius:8px;
+                       font-size:.85rem; font-family:inherit; background:#fff; }
+
+    table { width:100%; border-collapse:collapse; }
+    th, td { padding:8px 6px; text-align:left; border-bottom:1px solid var(--border); font-size:.85rem; }
+    th { color:var(--muted); font-weight:600; font-size:.75rem; text-transform:uppercase; letter-spacing:.5px; }
+    td .small { color:var(--muted); font-size:.75rem; display:block; margin-top:2px; }
+    td.price { font-weight:700; color:var(--accent); font-variant-numeric:tabular-nums; white-space:nowrap; }
+    td a { color:var(--accent); text-decoration:none; }
+    td a:hover { text-decoration:underline; }
+    .empty { text-align:center; padding:30px; color:var(--muted); }
+
+    .scans-list { font-size:.85rem; }
+    .scan-row { display:grid; grid-template-columns:140px 80px 1fr auto;
+                gap:10px; padding:8px 0; border-bottom:1px dashed var(--border); align-items:center; }
+    .scan-row:last-child { border-bottom:none; }
+    .scan-row .when { color:var(--muted); font-variant-numeric:tabular-nums; }
+    .badge { display:inline-block; padding:2px 8px; border-radius:999px; font-size:.7rem;
+             background:rgba(22,163,74,.12); color:var(--good); font-weight:600; }
+    .badge.warn { background:rgba(217,119,6,.12); color:var(--warn); }
+    .badge.bad { background:rgba(220,38,38,.12); color:var(--bad); }
+    .badge.muted { background:rgba(107,114,128,.15); color:var(--muted); }
+
+    footer { text-align:center; color:var(--muted); font-size:.75rem; padding:16px 0 24px; }
+  </style>
+</head>
+<body>
+<div class="page">
+  <div class="header">
+    <a class="back" href="/flight_monitor/">← 목록</a>
+    <div>
+      <h1 id="route-title">—</h1>
+      <div class="sub" id="route-sub">—</div>
+    </div>
+    <div class="actions">
+      <button class="btn primary" id="btn-scan">🔄 지금 스캔</button>
+      <a class="btn secondary" href="/flight_monitor/manage">⚙ 관리</a>
+    </div>
+  </div>
+
+  <div class="summary" id="summary"></div>
+
+  <div class="panel">
+    <h2>가격 추이</h2>
+    <div class="toolbar">
+      <label>표시 기간:
+        <select id="range">
+          <option value="all">전체</option>
+          <option value="30">최근 30일</option>
+          <option value="7">최근 7일</option>
+        </select>
+      </label>
+      <label style="margin-left:12px;">비교 기준선:
+        <span style="color:var(--accent);font-weight:600;" id="target-line">—</span>
+      </label>
+    </div>
+    <div id="chart"></div>
+  </div>
+
+  <div class="panel">
+    <h2>관측 기록 (<span id="obs-count">0</span>)</h2>
+    <table>
+      <thead>
+        <tr>
+          <th style="width:140px;">측정 시각</th>
+          <th>항공사</th>
+          <th>구간 요약</th>
+          <th style="width:100px;">가격</th>
+          <th style="width:80px;">예약</th>
+        </tr>
+      </thead>
+      <tbody id="obs-rows"></tbody>
+    </table>
+    <div id="obs-empty" class="empty" style="display:none;">관측 기록이 없습니다.</div>
+  </div>
+
+  <div class="panel">
+    <h2>스캔 실행 이력 (<span id="scan-count">0</span>)</h2>
+    <div class="scans-list" id="scans-list"></div>
+    <div id="scan-empty" class="empty" style="display:none;">실행 이력이 없습니다.</div>
+  </div>
+
+  <footer>
+    데이터 출처: <code>kr.trip.com</code> · 크롤러: <code>flight_watch.py</code>
+  </footer>
+</div>
+
+<script>
+const KEY = [{{ origin|tojson }}, {{ dest|tojson }}, {{ out_date|tojson }}, {{ return_date|tojson }}];
+const fmtPrice = (n) => n ? n.toLocaleString('ko-KR') + '원' : '—';
+const fmtShort = (s) => s ? s.slice(5).replace('-','/') : '—';
+const fmtTime = (s) => s ? s.slice(0,16).replace('T',' ') : '—';
+
+let POINTS = [];
+let META = null;
+
+async function loadMeta() {
+  const r = await fetch(`/flight_monitor/api/searches/${KEY[0]}/${KEY[1]}/${KEY[2]}/${KEY[3]}`);
+  if (!r.ok) return;
+  META = await r.json();
+  document.getElementById('route-title').textContent = `${META.origin} ✈ ${META.dest}`;
+  const direct = META.direct_only !== false;
+  document.getElementById('route-sub').textContent =
+    `출발 ${META.out_date} → 귀국 ${META.return_date} · `
+    + (direct ? '직항만' : '경유 포함')
+    + ` · 목표 ${fmtPrice(META.target_krw)}${META.note ? ' · ' + META.note : ''}`;
+  document.getElementById('target-line').textContent = fmtPrice(META.target_krw);
+}
+
+async function loadObservations() {
+  const r = await fetch(`/flight_monitor/api/observations?origin=${KEY[0]}&dest=${KEY[1]}&out_date=${KEY[2]}&return_date=${KEY[3]}`);
+  const d = await r.json();
+  POINTS = d.points;
+  const isDirectSearch = META && META.direct_only !== false;
+
+  // 통계 카드
+  const fmtCount = (n) => (n === null || n === undefined) ? '—'
+                               : n.toLocaleString('ko-KR');
+  const prices = POINTS.map(p => p.price_krw).filter(Boolean);
+  const directPoints = POINTS.filter(p => p.stops === 0);
+  const transferPoints = POINTS.filter(p => p.stops > 0);
+  const directPrices = directPoints.map(p => p.price_krw).filter(Boolean);
+  const summary = document.getElementById('summary');
+  summary.innerHTML = '';
+  // 각 항목: [label, value, cssClass, kind] — kind 가 'count' 면 "원" 없이, 'price' 면 fmtPrice
+  const stats = [
+    ['관측 수',     POINTS.length,                                                                  '',         'count'],
+    ['직항',        isDirectSearch ? directPoints.length : null,                                    '',         'count'],
+    ['경유',        transferPoints.length,                                                          '',         'count'],
+    ['최저 (직항)', isDirectSearch ? (directPrices.length ? Math.min(...directPrices) : null) : null,
+                  isDirectSearch && directPrices.length && Math.min(...directPrices) <= (META?.target_krw||Infinity) ? 'good' : '',
+                                                                                                            'price'],
+    ['최저 (전체)', prices.length ? Math.min(...prices) : null,                                     '',         'price'],
+    ['최고',        prices.length ? Math.max(...prices) : null,                                     'warn',     'price'],
+    ['평균',        prices.length ? Math.round(prices.reduce((a,b)=>a+b,0)/prices.length) : null,  '',         'price'],
+  ];
+  stats.forEach(([k, v, cls, kind]) => {
+    const el = document.createElement('div');
+    el.className = 'stat';
+    const vText = (v === null || v === undefined) ? '—'
+                : kind === 'count' ? fmtCount(v)
+                : fmtPrice(v);
+    el.innerHTML = `<div class="k">${k}</div><div class="v ${cls||''}">${vText}</div>`;
+    summary.appendChild(el);
+  });
+
+  document.getElementById('obs-count').textContent = POINTS.length;
+  const tbody = document.getElementById('obs-rows');
+  tbody.innerHTML = '';
+  document.getElementById('obs-empty').style.display = POINTS.length ? 'none' : 'block';
+  [...POINTS].reverse().forEach(p => {
+    const tr = document.createElement('tr');
+    const isMismatched = isDirectSearch && p.stops > 0;
+    const mismatchBadge = isMismatched
+      ? '<span class="badge warn" style="margin-left:6px;">직항 검색이지만 경유</span>'
+      : '';
+    if (isMismatched) tr.style.background = 'rgba(217,119,6,.06)';
+    tr.innerHTML = `
+      <td>${fmtTime(p.fetched_at)}</td>
+      <td>${p.airline}${mismatchBadge}<small class="small">경유 ${p.stops}회 · 오퍼 ${p.n_offers}개</small></td>
+      <td>${p.seg_summary_short || '—'}</td>
+      <td class="price">${fmtPrice(p.price_krw)}</td>
+      <td>${p.booking_url ? `<a href="${p.booking_url}" target="_blank" rel="noopener">trip.com →</a>` : '—'}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+
+  renderChart();
+}
+
+function renderChart() {
+  const range = document.getElementById('range').value;
+  let points = POINTS;
+  if (range !== 'all' && points.length) {
+    const last = new Date(points[points.length-1].fetched_at).getTime();
+    const cutoff = last - parseInt(range) * 86400_000;
+    points = points.filter(p => new Date(p.fetched_at).getTime() >= cutoff);
+  }
+  if (!points.length) {
+    document.getElementById('chart').innerHTML = '<div class="empty">해당 기간 데이터가 없습니다.</div>';
+    return;
+  }
+  const target = META?.target_krw || 0;
+  const trace = {
+    x: points.map(p => p.label),
+    y: points.map(p => p.price_krw),
+    mode: 'lines+markers',
+    line: { color: '#2563eb', width: 2 },
+    marker: { size: 7 },
+    hovertemplate: '%{x}<br>%{y:,}원<extra></extra>',
+    name: '최저가',
+  };
+  const shapes = target ? [{
+    type: 'line', xref: 'x', yref: 'y',
+    x0: points[0].label, x1: points[points.length-1].label,
+    y0: target, y1: target,
+    line: { color: '#dc2626', width: 1, dash: 'dash' },
+  }] : [];
+  const layout = {
+    margin: { l: 60, r: 10, t: 10, b: 40 },
+    xaxis: { title: '' },
+    yaxis: { title: 'KRW', tickformat: ',', rangemode: 'tozero' },
+    paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)',
+    showlegend: false, shapes,
+  };
+  Plotly.newPlot('chart', [trace], layout, {displayModeBar:false, responsive:true});
+}
+
+async function loadScans() {
+  const r = await fetch(`/flight_monitor/api/scans?origin=${KEY[0]}&dest=${KEY[1]}&out_date=${KEY[2]}&return_date=${KEY[3]}`);
+  const d = await r.json();
+  document.getElementById('scan-count').textContent = d.items.length;
+  const list = document.getElementById('scans-list');
+  list.innerHTML = '';
+  document.getElementById('scan-empty').style.display = d.items.length ? 'none' : 'block';
+  d.items.forEach(s => {
+    const row = document.createElement('div');
+    row.className = 'scan-row';
+    const badge = s.status === 'ok' ? '<span class="badge">ok</span>'
+                : s.status === 'no_offers' ? '<span class="badge warn">no_offers</span>'
+                : s.status === 'error' ? '<span class="badge bad">error</span>'
+                : `<span class="badge muted">${s.status}</span>`;
+    row.innerHTML = `
+      <span class="when">${fmtTime(s.started_at)} → ${s.finished_at ? fmtTime(s.finished_at).slice(-5) : '...'}</span>
+      ${badge}
+      <span style="color:var(--muted);font-size:.8rem;">${s.best_airline || ''} ${s.error || ''}</span>
+      <span style="font-weight:700;color:var(--accent);">${fmtPrice(s.best_price)}</span>
+    `;
+    list.appendChild(row);
+  });
+}
+
+document.getElementById('range').addEventListener('change', renderChart);
+
+document.getElementById('btn-scan').addEventListener('click', async () => {
+  if (!confirm('이 검색을 지금 스캔합니다. 1~2분 정도 걸립니다. 진행할까요?')) return;
+  const r = await fetch(`/flight_monitor/api/searches/${KEY[0]}/${KEY[1]}/${KEY[2]}/${KEY[3]}/scan`, {method:'POST'});
+  const d = await r.json();
+  if (d.started) {
+    alert('백그라운드에서 스캔을 시작했습니다. 잠시 후 페이지를 새로고침하세요.');
+  }
+});
+
+(async () => {
+  await loadMeta();
+  await loadObservations();
+  await loadScans();
+})();
+</script>
+</body>
+</html>

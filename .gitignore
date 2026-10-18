@@ -21,6 +21,9 @@ ENV/
 .env.*
 !.env.example
 
+# Secrets
+discord_webhook.txt
+
 # IDE
 .vscode/
 .idea/
@@ -33,6 +36,10 @@ Thumbs.db
 
 # Logs
 *.log
+
+# Runtime lock / backup files
+flights.yaml.lock
+*.bak
 
 # Database (SQLite)
 *.db

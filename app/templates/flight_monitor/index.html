@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Flight Monitor</title>
+  <style>
+    *,*::before,*::after { box-sizing:border-box; margin:0; padding:0; }
+    :root {
+      --bg:#f4f5f7; --card:#fff; --text:#1a1a2e; --muted:#6b7280;
+      --border:#e5e7eb; --radius:12px; --accent:#2563eb; --accent-2:#1d4ed8;
+      --good:#16a34a; --warn:#d97706; --bad:#dc2626;
+    }
+    html,body { background:var(--bg); color:var(--text);
+      font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,
+                   "Apple SD Gothic Neo","Noto Sans KR",sans-serif;
+      font-size:15px; line-height:1.5; min-height:100dvh; }
+    .page { max-width:880px; margin:0 auto; padding:16px; }
+    .header { display:flex; align-items:center; gap:12px; padding:12px 0 16px; flex-wrap:wrap; }
+    .header h1 { font-size:1.3rem; font-weight:700; color:var(--accent); }
+    .header .sub { color:var(--muted); font-size:0.8rem; }
+    .back { color:var(--accent); text-decoration:none; font-size:.85rem;
+            padding:6px 10px; border-radius:8px; background:rgba(37,99,235,.08); }
+    .actions { margin-left:auto; display:flex; gap:8px; }
+    .btn { padding:8px 14px; border-radius:8px; border:none; cursor:pointer;
+           font-size:.85rem; font-weight:600; transition:background .12s ease; }
+    .btn.primary { background:var(--accent); color:#fff; }
+    .btn.primary:hover { background:var(--accent-2); }
+    .btn.secondary { background:rgba(37,99,235,.08); color:var(--accent); }
+    .btn.secondary:hover { background:rgba(37,99,235,.16); }
+
+    .toolbar { display:flex; gap:10px; margin-bottom:14px; flex-wrap:wrap; align-items:center;
+               background:var(--card); border-radius:var(--radius); padding:10px 14px;
+               box-shadow:0 1px 4px rgba(0,0,0,.06); }
+    .toolbar .label { color:var(--muted); font-size:.85rem; }
+    .toolbar .pill { background:rgba(37,99,235,.1); color:var(--accent);
+                     padding:2px 10px; border-radius:999px; font-weight:600; font-size:.8rem; }
+
+    .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(280px,1fr)); gap:12px; }
+    .card {
+      background:var(--card); border-radius:var(--radius); padding:14px 16px;
+      box-shadow:0 1px 4px rgba(0,0,0,.06); text-decoration:none; color:inherit;
+      transition:transform .12s ease, box-shadow .12s ease;
+      border-left:4px solid var(--accent); display:block;
+      position:relative;
+    }
+    .card:hover { transform:translateY(-1px); box-shadow:0 4px 12px rgba(0,0,0,.08); }
+    .card.disabled { border-left-color:#9ca3af; opacity:.65; }
+    .card-del {
+      position:absolute; top:8px; right:8px;
+      width:28px; height:28px; border-radius:8px;
+      background:rgba(220,38,38,.08); color:var(--bad);
+      border:none; font-size:14px; line-height:1; cursor:pointer;
+      opacity:0; transition:opacity .12s ease, background .12s ease;
+      display:flex; align-items:center; justify-content:center;
+    }
+    .card:hover .card-del, .card-del:focus { opacity:1; }
+    .card-del:hover { background:rgba(220,38,38,.18); }
+    /* 터치 디바이스에서는 항상 보이게 */
+    @media (hover: none) { .card-del { opacity:.7; } }
+    .card-grip {
+      position:absolute; top:6px; left:6px;
+      width:28px; height:28px; border-radius:8px;
+      display:flex; align-items:center; justify-content:center;
+      color:#b8bdc9; font-size:15px; letter-spacing:-2px;
+      cursor:grab; touch-action:none; user-select:none; -webkit-user-select:none;
+      opacity:0; transition:opacity .12s ease, background .12s ease;
+      background:rgba(0,0,0,.04);
+    }
+    .card:hover .card-grip, .card-grip:focus { opacity:1; }
+    @media (hover: none) { .card-grip { opacity:.7; } }
+    .card-grip:hover { background:rgba(37,99,235,.12); color:var(--accent); }
+    .card-grip:active { cursor:grabbing; }
+    .sortable-ghost { opacity:.35; border-left-color:#b8bdc9; }
+    .sortable-chosen { box-shadow:0 8px 24px rgba(0,0,0,.18); }
+    .drag-fallback { opacity:.92; transform:rotate(2deg); box-shadow:0 12px 28px rgba(0,0,0,.22); }
+    .card .route { font-size:1.05rem; font-weight:700; }
+    .card .dates { color:var(--muted); font-size:.8rem; margin-top:2px; }
+    .card .price { margin-top:10px; font-size:1.25rem; font-weight:700; color:var(--accent); }
+    .card .price small { font-size:.75rem; font-weight:500; color:var(--muted); margin-left:4px; }
+    .card .meta { display:flex; flex-wrap:wrap; gap:6px 12px; margin-top:8px;
+                  font-size:.75rem; color:var(--muted); }
+    .card .meta b { color:var(--text); }
+    .card .note { color:var(--muted); font-size:.78rem; margin-top:6px; font-style:italic; }
+    .badge { display:inline-block; padding:2px 8px; border-radius:999px; font-size:.7rem;
+             background:rgba(22,163,74,.12); color:var(--good); font-weight:600; }
+    .badge.warn { background:rgba(217,119,6,.12); color:var(--warn); }
+    .badge.muted { background:rgba(107,114,128,.12); color:var(--muted); }
+    .empty { text-align:center; padding:50px 20px; color:var(--muted); }
+    footer { text-align:center; color:var(--muted); font-size:.75rem; padding:16px 0 24px; }
+  </style>
+</head>
+<body>
+<div class="page">
+  <div class="header">
+    <a class="back" href="/">← Portal</a>
+    <div>
+      <h1>✈ Flight Monitor</h1>
+      <div class="sub">flights.yaml 기반 모니터링 대시보드 · <span id="gen-at">—</span></div>
+    </div>
+    <div class="actions">
+      <a class="btn secondary" href="/flight_monitor/manage">⚙ 관리</a>
+      <button class="btn primary" id="btn-scan-all">🔄 전체 스캔</button>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <span class="label">등록된 검색</span>
+    <span class="pill" id="total-pill">0</span>
+    <span class="label">활성</span>
+    <span class="pill" id="enabled-pill">0</span>
+    <span class="label" style="margin-left:auto;">총 관측</span>
+    <span class="pill" id="obs-pill">0</span>
+  </div>
+
+  <div id="grid" class="grid"></div>
+  <div id="empty" class="empty" style="display:none;">
+    등록된 검색이 없습니다. <a href="/flight_monitor/manage">관리 페이지</a>에서 추가하세요.
+  </div>
+
+  <footer>크롤러: <code>flight_watch.py</code> · 설정: <code>flights.yaml</code></footer>
+</div>
+
+<script src="/static/sortable.min.js"></script>
+<script>
+const fmtPrice = (n) => n ? n.toLocaleString('ko-KR') + '원' : '—';
+const fmtShort = (s) => s ? s.slice(5).replace('-','/') : '—';
+const fmtTime = (s) => s ? s.slice(0,16).replace('T',' ') : '—';
+const grid = document.getElementById('grid');
+
+async function load() {
+  const r = await fetch('/flight_monitor/api/searches');
+  const data = await r.json();
+  document.getElementById('gen-at').textContent = data.generated_at;
+
+  const empty = document.getElementById('empty');
+  grid.innerHTML = '';
+  if (!data.items.length) {
+    empty.style.display = 'block';
+    document.getElementById('total-pill').textContent = '0';
+    document.getElementById('enabled-pill').textContent = '0';
+    document.getElementById('obs-pill').textContent = '0';
+    return;
+  }
+  empty.style.display = 'none';
+
+  let total = data.items.length, enabled = 0, totalObs = 0;
+  data.items.forEach(s => {
+    if (s.enabled) enabled++;
+    totalObs += s.stats.n_obs || 0;
+    const card = document.createElement('a');
+    card.className = 'card' + (s.enabled ? '' : ' disabled');
+    card.href = `/flight_monitor/search/${s.origin}/${s.dest}/${s.out_date}/${s.return_date}`;
+    card.dataset.key = s.key;
+    const targetHit = s.stats.min_price && s.target_krw && s.stats.min_price <= s.target_krw;
+    const last = s.last_scan;
+    const lastBadge = !last ? '<span class="badge muted">스캔 이력 없음</span>'
+                     : last.status === 'ok'      ? `<span class="badge">${last.status}</span>`
+                     : last.status === 'no_offers'? `<span class="badge warn">no_offers</span>`
+                     :                              `<span class="badge muted">error</span>`;
+    card.innerHTML = `
+      <span class="card-grip" title="드래그하여 순서 변경">⠿</span>
+      <button class="card-del" type="button" data-key="${s.key}" title="검색 삭제">🗑</button>
+      <div class="route">${s.origin} ✈ ${s.dest}</div>
+      <div class="dates">출발 ${fmtShort(s.out_date)} → 귀국 ${fmtShort(s.return_date)}</div>
+      <div class="price">${fmtPrice(s.stats.min_price)}<small>최저 (${s.stats.n_obs}회 관측)</small></div>
+      <div class="meta">
+        <span>${s.direct_only
+              ? '<span class="badge">직항</span>'
+              : '<span class="badge muted">경유 포함</span>'}</span>
+        <span>목표 <b>${fmtPrice(s.target_krw)}</b></span>
+        <span>최고 <b>${fmtPrice(s.stats.max_price)}</b></span>
+        <span>최근 ${fmtTime(s.stats.last_at)}</span>
+        ${targetHit ? '<span class="badge">목표달성</span>' : ''}
+        ${lastBadge}
+      </div>
+      ${s.note ? `<div class="note">${s.note}</div>` : ''}
+    `;
+    // 그립 클릭은 상세 페이지 이동으로 이어지지 않게 함 (드래그 전용 핸들)
+    card.querySelector('.card-grip').addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+    });
+    const delBtn = card.querySelector('.card-del');
+    delBtn.addEventListener('click', async (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const msg =
+        `${s.origin} → ${s.dest}\n` +
+        `출발 ${s.out_date} → 귀국 ${s.return_date}\n` +
+        `목표가 ${fmtPrice(s.target_krw)}\n` +
+        (s.note ? `메모: ${s.note}\n` : '') +
+        `\n이 검색과 관측 기록 ${s.stats.n_obs}건을 모두 삭제할까요?`;
+      if (!confirm(msg)) return;
+      delBtn.disabled = true;
+      delBtn.textContent = '…';
+      const r = await fetch(
+        `/flight_monitor/api/searches/${s.origin}/${s.dest}/${s.out_date}/${s.return_date}?cascade=true`,
+        {method: 'DELETE'}
+      );
+      if (r.ok) {
+        card.remove();
+        // 상단 통계도 갱신
+        total--;
+        if (s.enabled) enabled--;
+        totalObs -= (s.stats.n_obs || 0);
+        document.getElementById('total-pill').textContent = total;
+        document.getElementById('enabled-pill').textContent = enabled;
+        document.getElementById('obs-pill').textContent = totalObs.toLocaleString('ko-KR');
+        if (!grid.children.length) {
+          empty.style.display = 'block';
+        }
+      } else {
+        delBtn.disabled = false;
+        delBtn.textContent = '🗑';
+        const t = await r.text();
+        alert(`삭제 실패: ${t}`);
+      }
+    });
+    grid.appendChild(card);
+  });
+
+  document.getElementById('total-pill').textContent = total;
+  document.getElementById('enabled-pill').textContent = enabled;
+  document.getElementById('obs-pill').textContent = totalObs.toLocaleString('ko-KR');
+}
+
+// ── 드래그 & 드롭 순서 변경 ─────────────────────────────────────────
+// 좌상단 ⠿ 그립으로만 드래그 가능 (카드 본문 클릭은 상세 이동 유지)
+let suppressClick = false;
+grid.addEventListener('click', (e) => {
+  if (suppressClick) { e.preventDefault(); e.stopPropagation(); suppressClick = false; }
+}, true);
+
+async function saveOrder() {
+  const keys = Array.from(grid.children).map(c => c.dataset.key);
+  const r = await fetch('/flight_monitor/api/searches/reorder', {
+    method: 'PUT',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({keys}),
+  });
+  if (!r.ok) {
+    const t = await r.text();
+    alert(`순서 저장 실패: ${t}`);
+    load(); // 서버 기준으로 되돌림
+  }
+}
+
+new Sortable(grid, {
+  handle: '.card-grip',
+  animation: 150,
+  forceFallback: true,      // 네이티브 DnD 대신 자체 드래그 사용 (<a> 카드의 user-drag 제한과 충돌 없음)
+  fallbackOnBody: true,
+  fallbackClass: 'drag-fallback',
+  delayOnTouchOnly: true,
+  delay: 120,
+  onStart: () => { suppressClick = true; },
+  onEnd: () => { saveOrder(); setTimeout(() => { suppressClick = false; }, 0); },
+});
+
+document.getElementById('btn-scan-all').addEventListener('click', async () => {
+  if (!confirm('전체 enabled 검색을 지금 스캔합니다. 각각 1~2분씩 걸립니다. 진행할까요?')) return;
+  const r = await fetch('/flight_monitor/api/scan_all', {method:'POST'});
+  const d = await r.json();
+  if (d.started) {
+    alert(`${d.count}개 스캔을 백그라운드에서 시작했습니다. 잠시 후 페이지를 새로고침하세요.`);
+  } else {
+    alert(d.msg || '스캔할 검색이 없습니다.');
+  }
+});
+
+load();
+</script>
+</body>
+</html>

@@ -2,8 +2,8 @@
 
 ## 프로젝트 개요
 
-**Portal** — FastAPI 기반 마케팅 SaaS 랜딩 플랫폼.
-현재 **Doddle** (AI 기반 마케팅 자동화 서비스) 페이지를 호스팅한다.
+**Portal** — 개인용 포털 서버 (FastAPI).
+Doddle 랜딩 페이지, 환율 대시보드, 항공권 가격 모니터 등의 위젯을 호스팅한다.
 
 ---
 
@@ -11,61 +11,55 @@
 
 | 레이어 | 기술 |
 |--------|------|
-| 백엔드 | Python 3.12, FastAPI 0.135, Uvicorn |
+| 백엔드 | Python 3.12, FastAPI, Uvicorn (uv로 관리) |
 | 템플릿 | Jinja2 (서버사이드 렌더링) |
-| 프론트엔드 | 바닐라 HTML/CSS/JS (빌드 스텝 없음) |
-| DB | SQLite (`app/data/stock_all.db`) |
-| 환경 관리 | venv (`./venv/`) |
+| 프론트엔드 | 바닐라 HTML/CSS/JS (빌드 스텝 없음, SortableJS만 로컬 서빙) |
+| DB | SQLite (`app/data/*.db`) |
+| 설정/시크릿 | `flights.yaml`, `discord_webhook.txt` (프로젝트 루트) |
 
 ---
 
 ## 디렉토리 구조
 
 ```
-portal/
+PortalServer/
 ├── main.py                  # FastAPI 앱 진입점, 라우터 등록
-├── run.sh                   # 서버 시작 스크립트
-├── show_exchange_st.py      # Streamlit 환율 대시보드 (독립 스크립트)
+├── run.sh                   # 서버 시작 스크립트 (포트 점유 프로세스 정리 후 uvicorn)
+├── flights.yaml             # 항공 모니터 검색 설정 (config_manager가 CRUD)
+├── discord_webhook.txt      # Discord 웹훅 URL (gitignore, 시크릿)
+├── scripts/
+│   ├── flight_watch.py      # 항공권 크롤러 (kr.trip.com, Playwright) — cron + 서버 양쪽에서 사용
+│   ├── flight_watch.sh      # cron용 래퍼 (crontab에서 절대경로 호출)
+│   └── show_exchange_st.py  # Streamlit 환율 대시보드 (독립, 참조 없음)
 └── app/
+    ├── config_manager.py    # flights.yaml CRUD (flock + 원자적 쓰기)
     ├── routers/
-    │   └── doddle.py        # /doddle/* 엔드포인트
-    ├── templates/
-    │   └── doddle/
-    │       ├── index.html   # 랜딩 페이지
-    │       └── demo.html    # 데모 예약 폼
-    ├── static/              # 정적 파일 (현재 비어 있음)
+    │   ├── doddle.py        # /doddle/*
+    │   ├── exchange_rate.py # /exchange_rate/*
+    │   └── flight_monitor.py# /flight_monitor/* (스캔은 subprocess로 flight_watch.py 실행)
+    ├── templates/           # 페이지별 HTML
+    ├── static/              # 정적 파일 (sortable.min.js)
     └── data/
-        └── stock_all.db    # SQLite DB
+        ├── flights.db       # 항공 관측/스캔 이력
+        └── stock_all.db     # 기타 데이터
 ```
-
----
-
-## API 엔드포인트
-
-| 메서드 | 경로 | 설명 |
-|--------|------|------|
-| GET | `/health` | 헬스체크 |
-| GET | `/doddle/` | Doddle 랜딩 페이지 |
-| GET | `/doddle/demo` | 데모 예약 페이지 |
-| — | `/static/` | 정적 파일 마운트 |
 
 ---
 
 ## 서버 실행
 
 ```bash
-./run.sh
-# uvicorn main:app --host 0.0.0.0 --port 8932 --reload
+./run.sh        # 기본 포트 8932 (PORT 환경변수로 변경)
 ```
+
+cron: 항공 스캔이 매일 8/12/20시에 `scripts/flight_watch.sh` 실행 (crontab 참조).
 
 ---
 
 ## 새 기능 추가 패턴
 
 1. `app/routers/` 에 새 라우터 파일 생성
-2. `app/templates/` 에 대응하는 HTML 템플릿 추가
+2. `app/templates/<이름>/` 에 대응하는 HTML 템플릿 추가
 3. `main.py` 에서 `app.include_router(...)` 로 등록
-
----
-
-<!-- 여기에 추가 내용을 계속 작성하세요 -->
+4. 크롤링 등 헤비 작업은 `scripts/` 의 독립 스크립트로 분리하고,
+   서버에서는 BackgroundTasks + subprocess 로 실행 (flight_monitor 패턴 참고)

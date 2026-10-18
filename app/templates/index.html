@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Portal</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+                   "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+      background: linear-gradient(135deg, #1a1d2e 0%, #2a2f4a 100%);
+      color: #e8eaf2;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .wrap { max-width: 720px; width: 100%; }
+    header { margin-bottom: 40px; }
+    h1 {
+      margin: 0 0 8px;
+      font-size: 32px;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+    }
+    .sub { color: #9aa0b8; font-size: 15px; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+    }
+    a.card {
+      display: block;
+      padding: 24px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 14px;
+      text-decoration: none;
+      color: inherit;
+      transition: transform .15s ease, background .15s ease, border-color .15s ease;
+    }
+    a.card:hover {
+      transform: translateY(-2px);
+      background: rgba(255,255,255,0.07);
+      border-color: rgba(255,255,255,0.18);
+    }
+    a.card h2 {
+      margin: 0 0 6px;
+      font-size: 18px;
+      font-weight: 600;
+    }
+    a.card p {
+      margin: 0;
+      color: #9aa0b8;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    .tag {
+      display: inline-block;
+      margin-bottom: 10px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(120, 140, 255, 0.15);
+      color: #a9b4ff;
+      font-size: 11px;
+      font-weight: 500;
+    }
+    footer {
+      margin-top: 40px;
+      color: #6b7088;
+      font-size: 12px;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Portal</h1>
+      <div class="sub">실행 중인 서비스를 선택하세요.</div>
+    </header>
+
+    <div class="grid">
+      <a class="card" href="/doddle/">
+        <span class="tag">Marketing</span>
+        <h2>Doddle</h2>
+        <p>AI 기반 마케팅 자동화 서비스 랜딩 페이지</p>
+      </a>
+      <a class="card" href="/exchange_rate/">
+        <span class="tag">Data</span>
+        <h2>Exchange Rate</h2>
+        <p>USD/KRW 환율 대시보드 — 일별/주별/월별 추이</p>
+      </a>
+      <a class="card" href="/flight_monitor/">
+        <span class="tag">Travel</span>
+        <h2>Flight monitor</h2>
+        <p>왕복 항공권 최저가 모니터 — 출발지·도착지·출발일·도착일 기준</p>
+      </a>
+    </div>
+
+    <footer>
+      <a href="/health" style="color:#6b7088; text-decoration:underline;">/health</a>
+      &middot; Portal API v1.0.0
+    </footer>
+  </div>
+</body>
+</html>

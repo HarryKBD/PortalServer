@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Flight Monitor · 관리</title>
+  <style>
+    *,*::before,*::after { box-sizing:border-box; margin:0; padding:0; }
+    :root {
+      --bg:#f4f5f7; --card:#fff; --text:#1a1a2e; --muted:#6b7280;
+      --border:#e5e7eb; --radius:12px; --accent:#2563eb; --accent-2:#1d4ed8;
+      --good:#16a34a; --warn:#d97706; --bad:#dc2626;
+    }
+    html,body { background:var(--bg); color:var(--text);
+      font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,
+                   "Apple SD Gothic Neo","Noto Sans KR",sans-serif;
+      font-size:15px; line-height:1.5; min-height:100dvh; }
+    .page { max-width:920px; margin:0 auto; padding:16px; }
+    .header { display:flex; align-items:center; gap:12px; padding:12px 0 16px; flex-wrap:wrap; }
+    .header h1 { font-size:1.3rem; font-weight:700; color:var(--accent); }
+    .header .sub { color:var(--muted); font-size:.8rem; }
+    .back { color:var(--accent); text-decoration:none; font-size:.85rem;
+            padding:6px 10px; border-radius:8px; background:rgba(37,99,235,.08); }
+    .btn { padding:8px 14px; border-radius:8px; border:none; cursor:pointer;
+           font-size:.85rem; font-weight:600; transition:background .12s ease; }
+    .btn.primary { background:var(--accent); color:#fff; }
+    .btn.primary:hover { background:var(--accent-2); }
+    .btn.secondary { background:rgba(37,99,235,.08); color:var(--accent); }
+    .btn.secondary:hover { background:rgba(37,99,235,.16); }
+    .btn.danger { background:rgba(220,38,38,.08); color:var(--bad); }
+    .btn.danger:hover { background:rgba(220,38,38,.16); }
+
+    .panel { background:var(--card); border-radius:var(--radius); padding:16px;
+             box-shadow:0 1px 4px rgba(0,0,0,.06); margin-bottom:14px; }
+    .panel h2 { font-size:1rem; margin-bottom:10px; color:var(--accent-2); }
+
+    table { width:100%; border-collapse:collapse; }
+    th, td { padding:8px 6px; text-align:left; border-bottom:1px solid var(--border); font-size:.85rem; }
+    th { color:var(--muted); font-weight:600; font-size:.78rem; text-transform:uppercase; letter-spacing:.5px; }
+    td .row-actions { display:flex; gap:6px; }
+    td .row-actions button { padding:4px 8px; font-size:.75rem; border-radius:6px; border:none; cursor:pointer; }
+    .toggle { background:rgba(217,119,6,.1); color:var(--warn); font-weight:600; }
+    .edit { background:rgba(37,99,235,.1); color:var(--accent); }
+    .del { background:rgba(220,38,38,.1); color:var(--bad); }
+
+    form .row { display:grid; grid-template-columns:repeat(auto-fit, minmax(120px,1fr)); gap:8px; margin-bottom:8px; }
+    form label { display:flex; flex-direction:column; font-size:.78rem; color:var(--muted); font-weight:600; }
+    form input, form textarea { margin-top:4px; padding:8px 10px; border:1px solid var(--border);
+                                border-radius:8px; font-size:.9rem; font-family:inherit; }
+    form input:focus, form textarea:focus { outline:none; border-color:var(--accent); }
+    form .full { grid-column:1 / -1; }
+    form .checkbox { flex-direction:row; align-items:center; gap:6px; }
+    form .checkbox input { margin-top:0; }
+    form .actions { display:flex; gap:8px; margin-top:10px; }
+
+    .msg { padding:10px 14px; border-radius:8px; margin-bottom:12px; font-size:.85rem; display:none; }
+    .msg.ok { background:rgba(22,163,74,.1); color:var(--good); display:block; }
+    .msg.err { background:rgba(220,38,38,.1); color:var(--bad); display:block; }
+
+    .empty { text-align:center; padding:30px; color:var(--muted); }
+    footer { text-align:center; color:var(--muted); font-size:.75rem; padding:16px 0 24px; }
+  </style>
+</head>
+<body>
+<div class="page">
+  <div class="header">
+    <a class="back" href="/flight_monitor/">← 목록</a>
+    <div>
+      <h1>⚙ Flight Monitor · 관리</h1>
+      <div class="sub">flights.yaml 직접 편집과 동일한 효과 (UI가 YAML을 갱신)</div>
+    </div>
+    <a class="btn secondary" href="/" style="margin-left:auto;">Portal 홈</a>
+  </div>
+
+  <div id="msg" class="msg"></div>
+
+  <!-- 추가 / 수정 폼 -->
+  <div class="panel">
+    <h2 id="form-title">새 검색 추가</h2>
+    <form id="search-form">
+      <input type="hidden" id="orig-key" value="">
+      <div class="row">
+        <label>출발 공항
+          <input id="origin" placeholder="ICN" maxlength="4" required>
+        </label>
+        <label>도착 공항
+          <input id="dest" placeholder="TPE" maxlength="4" required>
+        </label>
+        <label>출발일
+          <input id="out_date" type="date" required>
+        </label>
+        <label>귀국일
+          <input id="return_date" type="date" required>
+        </label>
+        <label>목표가 (KRW)
+          <input id="target_krw" type="number" min="0" step="1000" value="500000" required>
+        </label>
+        <label class="checkbox">
+          <input id="enabled" type="checkbox" checked> 활성
+        </label>
+      </div>
+      <div class="row">
+        <label class="full">메모 (선택)
+          <input id="note" placeholder="예: 타이완 가족여행" maxlength="200">
+        </label>
+      </div>
+      <div class="row">
+        <label class="checkbox">
+          <input id="direct_only" type="checkbox" checked> 직항만 (체크 해제 시 경유 포함)
+        </label>
+      </div>
+      <div class="actions">
+        <button class="btn primary" type="submit">저장</button>
+        <button class="btn secondary" type="button" id="reset-btn">초기화</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- 등록 목록 -->
+  <div class="panel">
+    <h2>등록된 검색 (<span id="count">0</span>)</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>출발→도착</th>
+          <th>날짜</th>
+          <th>목표가</th>
+          <th>직항</th>
+          <th>상태</th>
+          <th>메모</th>
+          <th>액션</th>
+        </tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <div id="empty" class="empty" style="display:none;">등록된 검색이 없습니다.</div>
+  </div>
+
+  <footer>
+    YAML 직접 편집도 가능: <code>flights.yaml</code> ·
+    <a href="/flight_monitor/api/yaml" target="_blank">원본 보기</a>
+  </footer>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const msg = (text, ok=true) => {
+  const el = $('msg');
+  el.textContent = text;
+  el.className = 'msg ' + (ok ? 'ok' : 'err');
+  setTimeout(() => { el.className = 'msg'; }, 3500);
+};
+
+let ITEMS = [];
+
+function render() {
+  const tbody = $('rows');
+  tbody.innerHTML = '';
+  $('count').textContent = ITEMS.length;
+  $('empty').style.display = ITEMS.length ? 'none' : 'block';
+  ITEMS.forEach(s => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td><b>${s.origin}</b> → <b>${s.dest}</b></td>
+      <td>${s.out_date} → ${s.return_date}</td>
+      <td>${s.target_krw.toLocaleString('ko-KR')}원</td>
+      <td>${s.direct_only
+            ? '<span style="color:var(--accent);font-weight:600;">직항</span>'
+            : '<span style="color:var(--muted);">전체</span>'}</td>
+      <td>${s.enabled ? '<span style="color:var(--good);font-weight:600;">활성</span>'
+                       : '<span style="color:var(--muted);">비활성</span>'}</td>
+      <td>${s.note || '—'}</td>
+      <td>
+        <div class="row-actions">
+          <button class="toggle" data-act="toggle" data-key="${s.key}">${s.enabled ? '⏸ 끄기' : '▶ 켜기'}</button>
+          <button class="edit"   data-act="edit"   data-key="${s.key}">수정</button>
+          <button class="del"    data-act="del"    data-key="${s.key}">삭제</button>
+        </div>
+      </td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+async function load() {
+  const r = await fetch('/flight_monitor/api/searches');
+  const d = await r.json();
+  ITEMS = d.items;
+  render();
+}
+
+function resetForm() {
+  $('form-title').textContent = '새 검색 추가';
+  $('orig-key').value = '';
+  $('origin').value = ''; $('origin').readOnly = false;
+  $('dest').value = '';   $('dest').readOnly = false;
+  $('out_date').value = ''; $('out_date').readOnly = false;
+  $('return_date').value = ''; $('return_date').readOnly = false;
+  $('target_krw').value = 500000;
+  $('note').value = '';
+  $('enabled').checked = true;
+  $('direct_only').checked = true;
+}
+
+function fillForm(s) {
+  $('form-title').textContent = '검색 수정';
+  $('orig-key').value = s.key;
+  $('origin').value = s.origin; $('origin').readOnly = true;
+  $('dest').value = s.dest;     $('dest').readOnly = true;
+  $('out_date').value = s.out_date; $('out_date').readOnly = true;
+  $('return_date').value = s.return_date; $('return_date').readOnly = true;
+  $('target_krw').value = s.target_krw;
+  $('note').value = s.note || '';
+  $('enabled').checked = s.enabled;
+  $('direct_only').checked = s.direct_only !== false;
+}
+
+$('search-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const body = {
+    origin: $('origin').value.trim(),
+    dest: $('dest').value.trim(),
+    out_date: $('out_date').value,
+    return_date: $('return_date').value,
+    target_krw: parseInt($('target_krw').value, 10) || 500000,
+    note: $('note').value.trim(),
+    enabled: $('enabled').checked,
+    direct_only: $('direct_only').checked,
+  };
+  const origKey = $('orig-key').value;
+  let url, method;
+  if (origKey) {
+    // 수정: PUT
+    const [origin, dest, out_date, return_date] = origKey.split('|');
+    url = `/flight_monitor/api/searches/${origin}/${dest}/${out_date}/${return_date}`;
+    method = 'PUT';
+  } else {
+    url = '/flight_monitor/api/searches';
+    method = 'POST';
+  }
+  const r = await fetch(url, {method, headers:{'Content-Type':'application/json'},
+                              body: JSON.stringify(body)});
+  if (r.ok) {
+    msg(origKey ? '수정되었습니다' : '추가되었습니다');
+    resetForm();
+    load();
+  } else {
+    const t = await r.text();
+    msg(`실패: ${t}`, false);
+  }
+});
+
+$('reset-btn').addEventListener('click', resetForm);
+
+$('rows').addEventListener('click', async (e) => {
+  const btn = e.target.closest('button[data-act]');
+  if (!btn) return;
+  const act = btn.dataset.act;
+  const key = btn.dataset.key;
+  const [origin, dest, out_date, return_date] = key.split('|');
+  const url = `/flight_monitor/api/searches/${origin}/${dest}/${out_date}/${return_date}`;
+
+  if (act === 'edit') {
+    const item = ITEMS.find(x => x.key === key);
+    fillForm(item);
+    window.scrollTo({top: 0, behavior: 'smooth'});
+    return;
+  }
+  if (act === 'toggle') {
+    const r = await fetch(url + '/toggle', {method: 'POST'});
+    if (r.ok) { msg('활성 상태가 변경되었습니다'); load(); }
+    else      { const t = await r.text(); msg(`실패: ${t}`, false); }
+    return;
+  }
+  if (act === 'del') {
+    if (!confirm(`${origin}→${dest} ${out_date}/${return_date} 검색과 모든 관측 기록을 삭제할까요?`)) return;
+    const r = await fetch(url + '?cascade=true', {method: 'DELETE'});
+    if (r.ok) { msg('삭제되었습니다'); resetForm(); load(); }
+    else      { const t = await r.text(); msg(`실패: ${t}`, false); }
+  }
+});
+
+load();
+</script>
+</body>
+</html>
