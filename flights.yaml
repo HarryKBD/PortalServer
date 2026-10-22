@@ -1,36 +1,4 @@
 searches:
-- origin: ICN
-  dest: KWE
-  out_date: '2027-02-03'
-  return_date: '2027-02-13'
-  target_krw: 500000
-  note: 설_구이양1
-  enabled: true
-  direct_only: false
-- origin: ICN
-  dest: KWE
-  out_date: '2027-02-04'
-  return_date: '2027-02-13'
-  target_krw: 500000
-  note: 구이양2
-  enabled: true
-  direct_only: false
-- origin: ICN
-  dest: KWE
-  out_date: '2027-02-02'
-  return_date: '2027-02-13'
-  target_krw: 500000
-  note: 구이양3
-  enabled: true
-  direct_only: false
-- origin: ICN
-  dest: KWE
-  out_date: '2027-02-02'
-  return_date: '2027-02-12'
-  target_krw: 500000
-  note: ''
-  enabled: true
-  direct_only: false
 - origin: HGH
   dest: ICN
   out_date: '2026-12-26'

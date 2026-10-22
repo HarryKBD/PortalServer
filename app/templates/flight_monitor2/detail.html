@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Flight Monitor 2 · 여정 상세</title>
+  <script src="https://cdn.plot.ly/plotly-2.26.0.min.js"></script>
+  <style>
+    *,*::before,*::after { box-sizing:border-box; margin:0; padding:0; }
+    :root {
+      --bg:#f4f5f7; --card:#fff; --text:#1a1a2e; --muted:#6b7280;
+      --border:#e5e7eb; --radius:12px; --accent:#2563eb; --accent-2:#1d4ed8;
+      --good:#16a34a; --warn:#d97706; --bad:#dc2626; --gold:#b45309; --gold-bg:#fef3c7;
+    }
+    html,body {
+      background:var(--bg); color:var(--text);
+      font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,
+                   "Apple SD Gothic Neo","Noto Sans KR",sans-serif;
+      font-size:15px; line-height:1.5; min-height:100dvh;
+    }
+    .page { max-width:980px; margin:0 auto; padding:16px; }
+    .header { display:flex; align-items:center; gap:12px; padding:12px 0 16px; flex-wrap:wrap; }
+    .header h1 { font-size:1.35rem; font-weight:700; color:var(--accent); }
+    .header .sub { color:var(--muted); font-size:0.82rem; }
+    .back {
+      color:var(--accent); text-decoration:none; font-size:.85rem;
+      padding:6px 10px; border-radius:8px; background:rgba(37,99,235,.08);
+      font-weight:600;
+    }
+    .actions { margin-left:auto; display:flex; gap:8px; flex-wrap:wrap; }
+    .btn {
+      padding:8px 14px; border-radius:8px; border:none; cursor:pointer;
+      font-size:.85rem; font-weight:600; transition:background .12s ease;
+      display:inline-flex; align-items:center; gap:6px; text-decoration:none;
+    }
+    .btn.primary { background:var(--accent); color:#fff; }
+    .btn.primary:hover { background:var(--accent-2); }
+    .btn.secondary { background:rgba(37,99,235,.08); color:var(--accent); }
+    .btn.secondary:hover { background:rgba(37,99,235,.16); }
+    .btn.danger { background:rgba(220,38,38,.08); color:var(--bad); }
+    .btn.danger:hover { background:rgba(220,38,38,.16); }
+
+    /* 진행 상태 바 */
+    .progress-box {
+      background:var(--card); border-radius:var(--radius); padding:14px 18px;
+      margin-bottom:14px; box-shadow:0 1px 4px rgba(0,0,0,.06);
+      border-left:4px solid var(--accent); display:none;
+    }
+    .progress-header { display:flex; justify-content:space-between; font-size:.85rem; margin-bottom:6px; }
+    .progress-header b { color:var(--accent); }
+    .progress-bar-bg { width:100%; height:8px; background:var(--border); border-radius:4px; overflow:hidden; }
+    .progress-bar-fill { width:0%; height:100%; background:var(--accent); transition:width .3s ease; }
+
+    /* 베스트 하이라이트 배너 */
+    .best-banner {
+      background:linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%);
+      border:1px solid #bfdbfe; border-radius:var(--radius); padding:16px 20px;
+      margin-bottom:14px; display:flex; align-items:center; justify-content:space-between;
+      flex-wrap:wrap; gap:12px;
+    }
+    .best-banner .title { font-size:.8rem; color:#1e40af; font-weight:600; text-transform:uppercase; letter-spacing:.5px; }
+    .best-banner .detail { font-size:1.15rem; font-weight:700; color:#1e3a8a; margin-top:2px; }
+    .best-banner .price { font-size:1.4rem; font-weight:800; color:var(--accent); }
+
+    /* 요약 KPI */
+    .summary-grid {
+      display:grid; grid-template-columns:repeat(auto-fit, minmax(150px,1fr));
+      gap:10px; margin-bottom:14px;
+    }
+    .stat-card {
+      background:var(--card); border-radius:var(--radius); padding:12px 14px;
+      box-shadow:0 1px 4px rgba(0,0,0,.06);
+    }
+    .stat-card .k { color:var(--muted); font-size:.72rem; text-transform:uppercase; letter-spacing:.5px; }
+    .stat-card .v { font-size:1.2rem; font-weight:700; margin-top:4px; color:var(--text); }
+    .stat-card .v.good { color:var(--good); }
+
+    /* 차트 패널 & 탭 */
+    .panel {
+      background:var(--card); border-radius:var(--radius); padding:16px 18px;
+      box-shadow:0 1px 4px rgba(0,0,0,.06); margin-bottom:14px;
+    }
+    .panel-header {
+      display:flex; justify-content:space-between; align-items:center;
+      margin-bottom:12px; flex-wrap:wrap; gap:8px;
+    }
+    .panel h2 { font-size:1rem; margin:0; color:var(--accent); }
+    .tab-group { display:flex; background:rgba(0,0,0,.04); border-radius:8px; padding:3px; gap:2px; }
+    .tab-btn {
+      padding:5px 12px; font-size:.8rem; font-weight:600; border:none;
+      background:transparent; color:var(--muted); border-radius:6px; cursor:pointer;
+      transition:background .12s ease, color .12s ease;
+    }
+    .tab-btn.active { background:#fff; color:var(--accent); box-shadow:0 1px 3px rgba(0,0,0,.08); }
+    #chart { width:100%; height:280px; }
+    .chart-empty {
+      text-align:center; padding:50px 20px; color:var(--muted); font-size:.88rem;
+    }
+
+    /* 테이블 */
+    .table-wrap { overflow-x:auto; }
+    table { width:100%; border-collapse:collapse; white-space:nowrap; }
+    th, td { padding:10px 8px; text-align:left; border-bottom:1px solid var(--border); font-size:.85rem; }
+    th { color:var(--muted); font-weight:600; font-size:.76rem; text-transform:uppercase; letter-spacing:.5px; }
+    tr.best-row { background:rgba(37,99,235,.04); }
+    tr.expired-row { opacity:0.55; background:rgba(0,0,0,.02); }
+    tr.expired-row td b { color:var(--muted); }
+    td.price { font-weight:700; color:var(--accent); font-variant-numeric:tabular-nums; font-size:.95rem; }
+
+    /* 변동폭(Diff) 배지 */
+    .diff-badge {
+      display:inline-block; font-size:.72rem; font-weight:600; padding:1px 6px;
+      border-radius:4px; margin-left:4px; font-variant-numeric:tabular-nums;
+    }
+    .diff-badge.up { background:rgba(220,38,38,.1); color:var(--bad); }
+    .diff-badge.down { background:rgba(22,163,74,.1); color:var(--good); }
+    .diff-badge.same { background:rgba(107,114,128,.1); color:var(--muted); }
+
+    .badge {
+      display:inline-block; padding:2px 7px; border-radius:999px; font-size:.7rem; font-weight:600;
+    }
+    .badge.best { background:var(--gold-bg); color:var(--gold); border:1px solid #fde68a; }
+    .badge.green { background:rgba(22,163,74,.12); color:var(--good); }
+    .badge.gray { background:rgba(107,114,128,.12); color:var(--muted); }
+    .badge.bad { background:rgba(220,38,38,.12); color:var(--bad); }
+    .badge.warn { background:rgba(217,119,6,.12); color:var(--warn); }
+
+    td a { color:var(--accent); text-decoration:none; font-weight:600; }
+    td a:hover { text-decoration:underline; }
+
+    .btn-action {
+      padding:4px 8px; border-radius:6px; border:none; background:rgba(37,99,235,.08);
+      color:var(--accent); font-size:.78rem; font-weight:600; cursor:pointer;
+    }
+    .btn-action:hover { background:rgba(37,99,235,.18); }
+    .btn-action:disabled { opacity:.5; cursor:not-allowed; }
+
+    /* 날짜별 히스토리 모달 */
+    .modal-backdrop {
+      position:fixed; top:0; left:0; width:100%; height:100%;
+      background:rgba(0,0,0,.45); display:none; align-items:center; justify-content:center;
+      z-index:999; padding:16px;
+    }
+    .modal {
+      background:#fff; border-radius:var(--radius); max-width:620px; width:100%;
+      max-height:85vh; display:flex; flex-direction:column; box-shadow:0 12px 36px rgba(0,0,0,.2);
+      overflow:hidden;
+    }
+    .modal-header {
+      display:flex; justify-content:space-between; align-items:center; padding:14px 18px;
+      border-bottom:1px solid var(--border);
+    }
+    .modal-header h3 { font-size:1.05rem; color:var(--accent); margin:0; }
+    .modal-close {
+      border:none; background:transparent; font-size:1.2rem; cursor:pointer; color:var(--muted);
+    }
+    .modal-body { padding:14px 18px; overflow-y:auto; }
+
+    footer { text-align:center; color:var(--muted); font-size:.75rem; padding:16px 0 24px; }
+  </style>
+</head>
+<body>
+<div class="page">
+  <div class="header">
+    <a class="back" href="/flight_monitor2/">← 목록</a>
+    <div>
+      <h1 id="j-title">✈ 여정 불러오는 중...</h1>
+      <div class="sub" id="j-sub">—</div>
+    </div>
+    <div class="actions">
+      <button class="btn primary" id="btn-scan-all">🔄 전체 스캔</button>
+      <button class="btn danger" id="btn-delete">삭제</button>
+    </div>
+  </div>
+
+  <!-- 스캔 진행 상황 상자 -->
+  <div id="progress-box" class="progress-box">
+    <div class="progress-header">
+      <span id="progress-text">스캔 준비 중...</span>
+      <b id="progress-count">0 / 0</b>
+    </div>
+    <div class="progress-bar-bg">
+      <div id="progress-fill" class="progress-bar-fill"></div>
+    </div>
+  </div>
+
+  <!-- 만료 안내 배너 -->
+  <div id="expired-banner" class="msg err" style="display:none; font-weight:600; margin-bottom:14px;">
+    ⚠️ 이 여정의 모든 출발 가능일이 경과(1일 전 포함)하여 만료되었습니다. 더 이상 자동/수동 스캔이 수행되지 않습니다.
+  </div>
+
+  <!-- 최저가 하이라이트 배너 -->
+  <div id="best-banner" class="best-banner" style="display:none;">
+    <div>
+      <div class="title">🎉 가장 저렴한 출발 일정</div>
+      <div class="detail" id="best-detail">—</div>
+    </div>
+    <div style="display:flex; align-items:center; gap:12px;">
+      <div class="price" id="best-price-banner">—</div>
+      <a class="btn primary" id="best-book-btn" href="#" target="_blank" rel="noopener">예매 링크 ↗</a>
+    </div>
+  </div>
+
+  <!-- 요약 KPI -->
+  <div class="summary-grid">
+    <div class="stat-card">
+      <div class="k">총 출발일 조합</div>
+      <div class="v" id="kpi-total">0개</div>
+    </div>
+    <div class="stat-card">
+      <div class="k">완료된 전체 스캔 회차</div>
+      <div class="v" id="kpi-scans-count">0회</div>
+    </div>
+    <div class="stat-card">
+      <div class="k">현재 최저가</div>
+      <div class="v good" id="kpi-min-price">—</div>
+    </div>
+    <div class="stat-card">
+      <div class="k">체류 기간</div>
+      <div class="v" id="kpi-duration">—</div>
+    </div>
+  </div>
+
+  <!-- 차트 패널 (탭 전환 지원) -->
+  <div class="panel" id="chart-panel">
+    <div class="panel-header">
+      <h2 id="chart-title">📈 스캔 회차별 최저가 추이</h2>
+      <div class="tab-group">
+        <button class="tab-btn active" id="tab-trend" onclick="switchChartTab('trend')">📈 스캔별 최저가 트렌드</button>
+        <button class="tab-btn" id="tab-dates" onclick="switchChartTab('dates')">📊 출발일별 가격 비교</button>
+      </div>
+    </div>
+    <div id="chart"></div>
+    <div id="chart-empty" class="chart-empty" style="display:none;">
+      아직 완료된 전체 스캔 기록이 없습니다. 상단의 <b>[🔄 전체 스캔]</b>을 실행하면 트렌드가 기록됩니다.
+    </div>
+  </div>
+
+  <!-- 날짜별 비교 테이블 -->
+  <div class="panel">
+    <div class="panel-header">
+      <h2>📋 날짜별 항공권 가격 현황</h2>
+      <span style="font-size:.78rem; color:var(--muted);">* 가격 클릭 시 관측 히스토리를 확인하실 수 있습니다.</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>출발일</th>
+            <th>귀국일</th>
+            <th>최저가 (KRW)</th>
+            <th>직전 대비</th>
+            <th>항공사</th>
+            <th>구분</th>
+            <th>관측 시각</th>
+            <th>예약</th>
+            <th>액션</th>
+          </tr>
+        </thead>
+        <tbody id="tbody">
+          <tr><td colspan="9" style="text-align:center; padding:30px; color:var(--muted);">데이터 불러오는 중...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <footer>크롤러: <code>flight_watch2.py</code> · 데이터 출처: <code>kr.trip.com</code></footer>
+</div>
+
+<!-- 개별 날짜 관측 히스토리 모달 -->
+<div id="history-modal" class="modal-backdrop">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="modal-title">관측 히스토리</h3>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>관측 시각</th>
+              <th>가격 (KRW)</th>
+              <th>항공사</th>
+              <th>구분</th>
+              <th>예약</th>
+            </tr>
+          </thead>
+          <tbody id="modal-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const journeyId = "{{ journey_id }}";
+let pollTimer = null;
+let currentJourney = null;
+let currentDatesData = [];
+let currentHistoryData = [];
+let currentTab = 'trend'; // 'trend' or 'dates'
+
+async function loadData() {
+  try {
+    // 1. 날짜별 최신 데이터 조회
+    const rDates = await fetch(`/flight_monitor2/api/journey/${journeyId}/dates`);
+    if (!rDates.ok) throw new Error('여정 정보 조회 실패');
+    const data = await rDates.json();
+    currentJourney = data.journey;
+    currentDatesData = data.items;
+
+    // 2. 스캔 히스토리(트렌드) 조회
+    const rHist = await fetch(`/flight_monitor2/api/journey/${journeyId}/history`);
+    if (rHist.ok) {
+      const histData = await rHist.json();
+      currentHistoryData = histData.items || [];
+    }
+
+    // 헤더 및 KPI
+    const j = data.journey;
+    document.getElementById('j-title').textContent = `✈ ${j.origin} → ${j.dest} (${j.duration_days}일 체류)`;
+    document.getElementById('j-sub').textContent =
+      `출발 가능: ${j.start_date} ~ ${j.end_date} · ${j.direct_only ? '직항만' : '경유 포함'}` +
+      (j.note ? ` · ${j.note}` : '');
+    document.getElementById('kpi-total').textContent = `${data.total_pairs}개 조합`;
+    document.getElementById('kpi-duration').textContent = `${j.duration_days}일`;
+    document.getElementById('kpi-scans-count').textContent = `${currentHistoryData.length}회`;
+    document.getElementById('kpi-min-price').textContent =
+      data.best_price ? data.best_price.toLocaleString('ko-KR') + '원' : '미스캔';
+
+    // 베스트 배너 렌더링
+    const bestBanner = document.getElementById('best-banner');
+    if (data.best_pair && data.best_price) {
+      const bestItem = data.items.find(it => it.is_best);
+      if (bestItem) {
+        document.getElementById('best-detail').textContent =
+          `${bestItem.out_date}(${bestItem.out_day_name}) 출발 ➔ ${bestItem.return_date}(${bestItem.return_day_name}) 귀국 · ${bestItem.airline || ''}`;
+        document.getElementById('best-price-banner').textContent = bestItem.price_krw.toLocaleString('ko-KR') + '원';
+        if (bestItem.booking_url) {
+          document.getElementById('best-book-btn').href = bestItem.booking_url;
+          document.getElementById('best-book-btn').style.display = 'inline-flex';
+        } else {
+          document.getElementById('best-book-btn').style.display = 'none';
+        }
+        bestBanner.style.display = 'flex';
+      }
+    } else {
+      bestBanner.style.display = 'none';
+    }
+
+    // 만료 여정 제어
+    const expiredBanner = document.getElementById('expired-banner');
+    const btnScanAll = document.getElementById('btn-scan-all');
+    if (data.is_journey_expired) {
+      expiredBanner.style.display = 'block';
+      btnScanAll.disabled = true;
+      btnScanAll.style.opacity = '0.5';
+      btnScanAll.style.cursor = 'not-allowed';
+      btnScanAll.title = '모든 출발일이 기한 만료된 여정입니다';
+    } else {
+      expiredBanner.style.display = 'none';
+      btnScanAll.disabled = false;
+      btnScanAll.style.opacity = '1';
+      btnScanAll.style.cursor = 'pointer';
+      btnScanAll.title = '';
+    }
+
+    // 테이블 렌더링
+    renderTable(data.items, j);
+
+    // 차트 렌더링
+    renderActiveChart();
+  } catch (err) {
+    alert(err.message);
+  }
+}
+
+function renderTable(items, j) {
+  const tbody = document.getElementById('tbody');
+  tbody.innerHTML = '';
+
+  items.forEach(it => {
+    const tr = document.createElement('tr');
+    if (it.is_expired) {
+      tr.className = 'expired-row' + (it.is_best ? ' best-row' : '');
+    } else if (it.is_best) {
+      tr.className = 'best-row';
+    }
+
+    let priceText = '';
+    if (it.price_krw) {
+      priceText = it.price_krw.toLocaleString('ko-KR') + '원';
+      if (it.is_expired) {
+        priceText += ' <span class="badge gray">기한 만료</span>';
+      } else if (it.last_scan_status === 'blocked') {
+        priceText += ' <span class="badge bad" title="최신 스캔 차단/캡차 발생">차단주의</span>';
+      } else if (it.last_scan_status === 'error') {
+        priceText += ' <span class="badge bad" title="최신 스캔 에러">오류</span>';
+      }
+    } else {
+      if (it.is_expired) {
+        priceText = '<span class="badge gray">기한 만료</span>';
+      } else if (it.last_scan_status === 'blocked') {
+        priceText = `<span class="badge bad" title="${escapeHtml(it.last_scan_error || 'Trip.com 봇 감지/보안 확인(Captcha) 차단')}">🚫 차단/캡차</span>`;
+      } else if (it.last_scan_status === 'error') {
+        priceText = `<span class="badge bad" title="${escapeHtml(it.last_scan_error || '서버/네트워크 연결 에러')}">❌ 서버 에러</span>`;
+      } else if (it.last_scan_status === 'no_offers') {
+        priceText = `<span class="badge warn" title="조회된 항공권 운임이 없습니다">⚠️ 운임 없음</span>`;
+      } else {
+        priceText = '<span style="color:var(--muted)">미스캔</span>';
+      }
+    }
+    const bestBadge = (!it.is_expired && it.is_best) ? ' <span class="badge best">BEST</span>' : '';
+
+    // 등락 폭 (Diff)
+    let diffHtml = '<span style="color:var(--muted)">—</span>';
+    if (!it.is_expired && it.diff_krw !== null && it.diff_krw !== undefined) {
+      if (it.diff_krw > 0) {
+        diffHtml = `<span class="diff-badge up">▲ +${it.diff_krw.toLocaleString('ko-KR')}원</span>`;
+      } else if (it.diff_krw < 0) {
+        diffHtml = `<span class="diff-badge down">▼ ${it.diff_krw.toLocaleString('ko-KR')}원</span>`;
+      } else {
+        diffHtml = `<span class="diff-badge same">- 변동없음</span>`;
+      }
+    }
+
+    const stopsBadge = it.stops === 0 ? '<span class="badge green">직항</span>' :
+                       (it.stops !== null ? `<span class="badge gray">경유 ${it.stops}회</span>` : '—');
+    const timeShort = it.fetched_at ? it.fetched_at.slice(5, 16).replace('T', ' ') : '—';
+    const bookLink = (!it.is_expired && it.booking_url) ? `<a href="${it.booking_url}" target="_blank" rel="noopener">예약 ↗</a>` : '—';
+
+    let scanBtnHtml = '';
+    if (it.is_expired) {
+      scanBtnHtml = `<button class="btn-action" disabled title="출발일 1일 전 또는 이미 지난 날짜이므로 스캔할 수 없습니다" style="opacity:0.4; cursor:not-allowed;">만료</button>`;
+    } else {
+      scanBtnHtml = `<button class="btn-action" onclick="scanSingleDate(event, '${j.origin}', '${j.dest}', '${it.out_date}', '${it.return_date}', ${j.direct_only})">스캔</button>`;
+    }
+
+    tr.innerHTML = `
+      <td><b>${it.out_date}</b> (${it.out_day_name})</td>
+      <td>${it.return_date} (${it.return_day_name})</td>
+      <td class="price" style="cursor:pointer;" onclick="openHistoryModal('${it.out_date}', '${it.return_date}')" title="클릭하여 관측 히스토리 보기">
+        ${priceText}${bestBadge}
+      </td>
+      <td>${diffHtml}</td>
+      <td>${it.airline || '—'}</td>
+      <td>${stopsBadge}</td>
+      <td>${timeShort}</td>
+      <td>${bookLink}</td>
+      <td>
+        ${scanBtnHtml}
+        <button class="btn-action" style="margin-left:4px;" onclick="openHistoryModal('${it.out_date}', '${it.return_date}')">이력</button>
+      </td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+function switchChartTab(tab) {
+  currentTab = tab;
+  document.getElementById('tab-trend').className = 'tab-btn' + (tab === 'trend' ? ' active' : '');
+  document.getElementById('tab-dates').className = 'tab-btn' + (tab === 'dates' ? ' active' : '');
+  document.getElementById('chart-title').textContent =
+    tab === 'trend' ? '📈 스캔 회차별 최저가 추이' : '📊 출발일별 최저가 비교 (현재)';
+  renderActiveChart();
+}
+
+function renderActiveChart() {
+  const chartEl = document.getElementById('chart');
+  const emptyEl = document.getElementById('chart-empty');
+
+  if (currentTab === 'trend') {
+    if (!currentHistoryData || currentHistoryData.length === 0) {
+      chartEl.style.display = 'none';
+      emptyEl.style.display = 'block';
+      return;
+    }
+    emptyEl.style.display = 'none';
+    chartEl.style.display = 'block';
+
+    const xLabels = currentHistoryData.map((h, i) => `${h.label || `스캔 #${i+1}`}`);
+    const yPrices = currentHistoryData.map(h => h.best_price);
+    const customText = currentHistoryData.map(h =>
+      `${h.best_out_date || ''} 출발 · ${h.best_airline || ''}`
+    );
+
+    const trace = {
+      x: xLabels,
+      y: yPrices,
+      type: 'scatter',
+      mode: 'lines+markers',
+      line: { color: '#2563eb', width: 3, shape: 'spline' },
+      marker: { size: 9, color: '#1d4ed8' },
+      customdata: customText,
+      hovertemplate: '<b>%{x}</b><br>여정 최저가: <b>%{y:,}원</b><br>%{customdata}<extra></extra>'
+    };
+
+    const layout = {
+      margin: { t: 20, r: 20, l: 65, b: 50 },
+      yaxis: { tickformat: ',d', title: '최저가 (원)', gridcolor: '#e5e7eb' },
+      xaxis: { title: '스캔 회차 및 일시' },
+      paper_bgcolor: 'transparent',
+      plot_bgcolor: 'transparent',
+      autosize: true
+    };
+
+    Plotly.newPlot('chart', [trace], layout, { displayModeBar: false, responsive: true });
+  } else {
+    // dates tab
+    const validItems = currentDatesData.filter(it => it.price_krw);
+    if (validItems.length === 0) {
+      chartEl.style.display = 'none';
+      emptyEl.style.display = 'block';
+      emptyEl.textContent = '아직 스캔된 날짜별 가격 데이터가 없습니다.';
+      return;
+    }
+    emptyEl.style.display = 'none';
+    chartEl.style.display = 'block';
+
+    const xDates = currentDatesData.map(it => `${it.out_date.slice(5)} (${it.out_day_name})`);
+    const yPrices = currentDatesData.map(it => it.price_krw || null);
+    const colors = currentDatesData.map(it => it.is_best ? '#d97706' : '#2563eb');
+
+    const trace = {
+      x: xDates,
+      y: yPrices,
+      type: 'bar',
+      marker: { color: colors, opacity: 0.88 },
+      hovertemplate: '%{x}<br>최저가: %{y:,}원<extra></extra>'
+    };
+
+    const layout = {
+      margin: { t: 20, r: 20, l: 65, b: 50 },
+      yaxis: { tickformat: ',d', title: '가격 (원)', gridcolor: '#e5e7eb' },
+      xaxis: { tickangle: -30 },
+      paper_bgcolor: 'transparent',
+      plot_bgcolor: 'transparent',
+      autosize: true
+    };
+
+    Plotly.newPlot('chart', [trace], layout, { displayModeBar: false, responsive: true });
+  }
+}
+
+// 개별 날짜 관측 이력 모달
+async function openHistoryModal(outDate, returnDate) {
+  document.getElementById('modal-title').textContent = `${outDate} ~ ${returnDate} 관측 이력`;
+  const tbody = document.getElementById('modal-tbody');
+  tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:20px;">불러오는 중...</td></tr>';
+  document.getElementById('history-modal').style.display = 'flex';
+
+  try {
+    const r = await fetch(`/flight_monitor2/api/journey/${journeyId}/date_history?out_date=${outDate}&return_date=${returnDate}`);
+    const data = await r.json();
+
+    if (!data.items || data.items.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:20px; color:var(--muted);">관측 이력이 없습니다.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = '';
+    data.items.forEach(it => {
+      const tr = document.createElement('tr');
+      const timeStr = it.fetched_at ? it.fetched_at.slice(0, 16).replace('T', ' ') : '—';
+      const priceStr = it.price_krw ? it.price_krw.toLocaleString('ko-KR') + '원' : '—';
+      const stopsStr = it.stops === 0 ? '<span class="badge green">직항</span>' : `경유 ${it.stops}회`;
+      const bookLink = it.booking_url ? `<a href="${it.booking_url}" target="_blank" rel="noopener">예약 ↗</a>` : '—';
+
+      tr.innerHTML = `
+        <td>${timeStr}</td>
+        <td style="font-weight:700; color:var(--accent);">${priceStr}</td>
+        <td>${it.airline || '—'}</td>
+        <td>${stopsStr}</td>
+        <td>${bookLink}</td>
+      `;
+      tbody.appendChild(tr);
+    });
+  } catch (err) {
+    tbody.innerHTML = `<tr><td colspan="5" style="color:var(--bad); padding:10px;">로딩 실패: ${err.message}</td></tr>`;
+  }
+}
+
+function closeModal() {
+  document.getElementById('history-modal').style.display = 'none';
+}
+document.getElementById('history-modal').addEventListener('click', (e) => {
+  if (e.target.id === 'history-modal') closeModal();
+});
+
+// 개별 날짜 스캔
+async function scanSingleDate(e, origin, dest, outDate, returnDate, directOnly) {
+  const btn = e.target;
+  btn.disabled = true;
+  btn.textContent = '스캔 중...';
+
+  try {
+    const r = await fetch('/flight_monitor2/api/scan_single', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        origin: origin,
+        dest: dest,
+        out_date: outDate,
+        return_date: returnDate,
+        direct_only: directOnly,
+        note: currentJourney?.note || ''
+      })
+    });
+    if (!r.ok) throw new Error('스캔 요청 실패');
+
+    setTimeout(loadData, 10000);
+    setTimeout(loadData, 22000);
+  } catch (err) {
+    alert('스캔 요청 에러: ' + err.message);
+    btn.disabled = false;
+    btn.textContent = '스캔';
+  }
+}
+
+// 전체 스캔 실행
+document.getElementById('btn-scan-all').addEventListener('click', async () => {
+  if (!confirm('이 여정의 모든 날짜 조합을 순차 스캔하시겠습니까?\n(Trip.com 차단 방지를 위한 요청 간 안전 지연이 적용됩니다)')) return;
+
+  try {
+    const r = await fetch(`/flight_monitor2/api/journey/${journeyId}/scan`, { method: 'POST' });
+    if (!r.ok) throw new Error('전체 스캔 시작 실패');
+    showProgressBox('스캔 시작 중...', 0, 100);
+    startPollingStatus();
+  } catch (err) {
+    alert(err.message);
+  }
+});
+
+function showProgressBox(text, completed, total) {
+  const box = document.getElementById('progress-box');
+  box.style.display = 'block';
+  document.getElementById('progress-text').textContent = text;
+  document.getElementById('progress-count').textContent = `${completed} / ${total}`;
+  const pct = total > 0 ? Math.round((completed / total) * 100) : 0;
+  document.getElementById('progress-fill').style.width = pct + '%';
+}
+
+function startPollingStatus() {
+  if (pollTimer) clearInterval(pollTimer);
+  pollTimer = setInterval(async () => {
+    try {
+      const r = await fetch(`/flight_monitor2/api/journey/${journeyId}/scan_status`);
+      if (!r.ok) return;
+      const status = await r.json();
+
+      if (status.status === 'running') {
+        showProgressBox(`스캔 진행 중: ${status.current_item || ''}`, status.completed, status.total);
+      } else if (status.status === 'completed') {
+        showProgressBox('모든 스캔이 완료되었습니다!', status.total, status.total);
+        clearInterval(pollTimer);
+        pollTimer = null;
+        setTimeout(() => {
+          document.getElementById('progress-box').style.display = 'none';
+          loadData();
+        }, 2500);
+      } else if (status.status === 'error') {
+        showProgressBox('스캔 중 에러 발생: ' + (status.error || ''), status.completed, status.total);
+        clearInterval(pollTimer);
+        pollTimer = null;
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  }, 2500);
+}
+
+// 여정 삭제
+document.getElementById('btn-delete').addEventListener('click', async () => {
+  if (!confirm('정말 이 여정을 삭제하시겠습니까?')) return;
+  try {
+    const r = await fetch(`/flight_monitor2/api/journeys/${journeyId}`, { method: 'DELETE' });
+    if (!r.ok) throw new Error('삭제 실패');
+    alert('여정이 삭제되었습니다.');
+    window.location.href = '/flight_monitor2/';
+  } catch (err) {
+    alert(err.message);
+  }
+});
+
+// 초기 로딩 시 이미 진행 중인 스캔 확인
+async function checkInitialScanStatus() {
+  try {
+    const r = await fetch(`/flight_monitor2/api/journey/${journeyId}/scan_status`);
+    if (r.ok) {
+      const s = await r.json();
+      if (s.status === 'running') {
+        showProgressBox(`스캔 진행 중: ${s.current_item || ''}`, s.completed, s.total);
+        startPollingStatus();
+      }
+    }
+  } catch (e) {}
+}
+
+function escapeHtml(str) {
+  if (!str) return '';
+  return String(str).replace(/[&<>'"]/g,
+    tag => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[tag] || tag));
+}
+
+loadData();
+checkInitialScanStatus();
+</script>
+</body>
+</html>

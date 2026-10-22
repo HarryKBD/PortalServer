@@ -24,4 +24,4 @@ if [ -n "$pids" ]; then
 fi
 
 # ── Launch ──────────────────────────────────────────────────────────────────
-exec /Users/keybd/.local/bin/uv run uvicorn main:app --host 0.0.0.0 --port "$PORT"
+exec /Users/keybd/.local/bin/uv run uvicorn main:app --host 0.0.0.0 --port "$PORT" --reload

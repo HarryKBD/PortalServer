@@ -26,21 +26,26 @@ PortalServer/
 ├── main.py                  # FastAPI 앱 진입점, 라우터 등록
 ├── run.sh                   # 서버 시작 스크립트 (포트 점유 프로세스 정리 후 uvicorn)
 ├── flights.yaml             # 항공 모니터 검색 설정 (config_manager가 CRUD)
+├── flights2.yaml            # 유연 일정 항공 모니터2 설정 (config_manager2가 CRUD)
 ├── discord_webhook.txt      # Discord 웹훅 URL (gitignore, 시크릿)
 ├── scripts/
 │   ├── flight_watch.py      # 항공권 크롤러 (kr.trip.com, Playwright) — cron + 서버 양쪽에서 사용
 │   ├── flight_watch.sh      # cron용 래퍼 (crontab에서 절대경로 호출)
+│   ├── flight_watch2.py     # 유연 일정 크롤러 (배치/단일 Playwright, 안전 지연 적용)
+│   ├── flight_watch2.sh     # cron용 래퍼 (flights2.yaml 활성 여정 일괄 스캔)
 │   └── show_exchange_st.py  # Streamlit 환율 대시보드 (독립, 참조 없음)
 └── app/
     ├── config_manager.py    # flights.yaml CRUD (flock + 원자적 쓰기)
+    ├── config_manager2.py   # flights2.yaml CRUD (flock + 원자적 쓰기)
     ├── routers/
     │   ├── doddle.py        # /doddle/*
     │   ├── exchange_rate.py # /exchange_rate/*
-    │   └── flight_monitor.py# /flight_monitor/* (스캔은 subprocess로 flight_watch.py 실행)
+    │   ├── flight_monitor.py# /flight_monitor/* (스캔은 subprocess로 flight_watch.py 실행)
+    │   └── flight_monitor2.py# /flight_monitor2/* (유연 일정 모니터 대시보드)
     ├── templates/           # 페이지별 HTML
     ├── static/              # 정적 파일 (sortable.min.js)
     └── data/
-        ├── flights.db       # 항공 관측/스캔 이력
+        ├── flights.db       # 항공 관측/스캔 이력 (observations, scans, journey_scans)
         └── stock_all.db     # 기타 데이터
 ```
 
@@ -52,7 +57,9 @@ PortalServer/
 ./run.sh        # 기본 포트 8932 (PORT 환경변수로 변경)
 ```
 
-cron: 항공 스캔이 매일 8/12/20시에 `scripts/flight_watch.sh` 실행 (crontab 참조).
+cron:
+- Flight Monitor 1: 매일 8/12/20시에 `scripts/flight_watch.sh` 실행
+- Flight Monitor 2: 매일 7/14/20시에 `scripts/flight_watch2.sh` 실행 (flights2.yaml 기준)
 
 ---
 

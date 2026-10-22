@@ -38,7 +38,7 @@ Thumbs.db
 *.log
 
 # Runtime lock / backup files
-flights.yaml.lock
+flights*.yaml.lock
 *.bak
 
 # Database (SQLite)

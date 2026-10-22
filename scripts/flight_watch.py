@@ -26,14 +26,14 @@ from datetime import datetime, timezone
 
 from playwright.async_api import async_playwright
 
-from app import config_manager as cfg
-
 # ── 상수 ────────────────────────────────────────────────────────────────
 # scripts/ 아래에서 실행되므로 프로젝트 루트는 한 단계 위.
-# `from app import ...` 는 파일 위치와 무관하게 루트 import 경로가 필요.
+# `from app import ...` 는 파일 위치와 무관하게 루트 import 경로가 필요 — import 전에 경로 선행 설정.
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
+
+from app import config_manager as cfg
 DB_PATH = os.path.join(PROJECT_ROOT, "app", "data", "flights.db")
 
 PAGE_URL = ("https://kr.trip.com/flights/showfarefirst?dcity={o}&acity={d}"
@@ -154,10 +154,14 @@ def itin_summary(itin, amap):
     if not best:
         return None
     price = best[0]
-    codes, stops, segs, legs = set(), 0, [], []
+    codes, outbound_stops, segs, legs = set(), 0, [], []
     for j_no, journey in enumerate(itin.get("journeyList") or [], start=1):
         sections = journey.get("transSectionList") or []
-        stops += max(0, len(sections) - 1)
+        # stops는 가는 편(jno=1) 기준으로만 계산.
+        # Trip.com 웹표시도 가는편 경유 수 기준이며, 오는편은 SSE 응답에서 누락되는 경우가 많아
+        # 왕복 합산 시 부정확해짐.
+        if j_no == 1:
+            outbound_stops = max(0, len(sections) - 1)
         leg_flights, leg = [], {"jno": j_no}
         for k, sec in enumerate(sections):
             fi = sec.get("flightInfo") or {}
@@ -181,7 +185,7 @@ def itin_summary(itin, amap):
     return {"price": price,
             "airline_codes": sorted(codes),
             "airline": airline_names(codes, amap),
-            "stops": stops,
+            "stops": outbound_stops,
             "legs": legs,
             "seg_summary": " | ".join(segs)[:500]}
 
