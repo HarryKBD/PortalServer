@@ -1,13 +1,4 @@
 journeys:
-- id: ICN_YNT_3d_20261126_20261203_4b9122
-  origin: ICN
-  dest: YNT
-  start_date: '2026-11-26'
-  end_date: '2026-12-03'
-  duration_days: 3
-  direct_only: true
-  note: 연태 여행
-  created_at: '2026-10-19 23:04:52'
 - id: ICN_KWE_10d_20270131_20270204_616830
   origin: ICN
   dest: KWE
@@ -17,12 +8,39 @@ journeys:
   direct_only: false
   note: 구이양설
   created_at: '2026-10-21 22:41:55'
-- id: ICN_HRB_4d_20261127_20261204_41740d
+- id: ICN_YNT_3d_20261201_20261207_f07de6
+  origin: ICN
+  dest: YNT
+  start_date: '2026-12-01'
+  end_date: '2026-12-07'
+  duration_days: 3
+  direct_only: true
+  note: 연태 여행
+  created_at: '2026-10-23 22:28:29'
+- id: ICN_YNT_4d_20261201_20261208_2fe2e7
+  origin: ICN
+  dest: YNT
+  start_date: '2026-12-01'
+  end_date: '2026-12-08'
+  duration_days: 4
+  direct_only: true
+  note: 연태 여행
+  created_at: '2026-10-23 22:29:20'
+- id: ICN_HRB_4d_20261201_20261207_cffd95
   origin: ICN
   dest: HRB
-  start_date: '2026-11-27'
-  end_date: '2026-12-04'
+  start_date: '2026-12-01'
+  end_date: '2026-12-07'
   duration_days: 4
   direct_only: true
   note: ''
-  created_at: '2026-10-22 07:15:48'
+  created_at: '2026-10-23 22:29:59'
+- id: ICN_TSN_3d_20261201_20261207_616d08
+  origin: ICN
+  dest: TSN
+  start_date: '2026-12-01'
+  end_date: '2026-12-07'
+  duration_days: 3
+  direct_only: true
+  note: 텐진1
+  created_at: '2026-10-25 22:37:12'
