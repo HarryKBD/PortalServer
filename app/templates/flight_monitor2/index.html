@@ -93,6 +93,14 @@
       transition:background .12s ease;
     }
     .card-del:hover { background:rgba(220,38,38,.2); }
+    .card-new {
+      position:absolute; top:10px; right:44px;
+      padding:4px 9px; border-radius:8px; border:1px solid var(--border);
+      background:rgba(37,99,235,.08); color:var(--accent);
+      font-size:.72rem; font-weight:600; cursor:pointer;
+      transition:background .12s ease;
+    }
+    .card-new:hover { background:rgba(37,99,235,.16); }
     .card .route { font-size:1.15rem; font-weight:700; display:flex; align-items:center; gap:6px; }
     .card .tags { display:flex; gap:6px; margin:8px 0; flex-wrap:wrap; }
     .badge {
@@ -186,6 +194,7 @@
 <script>
 const grid = document.getElementById('grid');
 const empty = document.getElementById('empty');
+let currentItems = [];
 const addPanel = document.getElementById('add-panel');
 const msg = document.getElementById('msg');
 
@@ -210,6 +219,7 @@ async function load() {
   try {
     const r = await fetch('/flight_monitor2/api/journeys');
     const data = await r.json();
+    currentItems = data.items || [];
 
     document.getElementById('total-pill').textContent = data.count || 0;
     let totalComb = 0;
@@ -241,6 +251,7 @@ async function load() {
 
       card.innerHTML = `
         <button class="card-del" title="여정 삭제" onclick="deleteJourney(event, '${j.id}')">✕</button>
+        <button class="card-new" title="이 여정 설정을 복사해 새 여정 추가" onclick="openAddFromJourney(event, '${j.id}')">여기서 새여정</button>
         <div class="route">✈ ${j.origin} → ${j.dest}</div>
         <div class="tags">
           <span class="badge">${j.duration_days}일 체류</span>
@@ -261,6 +272,23 @@ async function load() {
   } catch (err) {
     showMsg('여정 목록 로딩 실패: ' + err.message, true);
   }
+}
+
+function openAddFromJourney(e, id) {
+  e.preventDefault();
+  e.stopPropagation();
+  const j = currentItems.find(x => x.id === id);
+  if (!j) return;
+  document.getElementById('origin').value = j.origin;
+  document.getElementById('dest').value = j.dest;
+  document.getElementById('duration_days').value = j.duration_days;
+  document.getElementById('start_date').value = j.start_date;
+  document.getElementById('end_date').value = j.end_date;
+  document.getElementById('direct_only').checked = !!j.direct_only;
+  document.getElementById('note').value = j.note || '';
+  addPanel.style.display = 'block';
+  addPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  document.getElementById('origin').focus({ preventScroll: true });
 }
 
 async function deleteJourney(e, id) {
