@@ -167,16 +167,19 @@ def api_list_journeys():
 
         if pairs:
             # 해당 여정의 날짜 조합들에 대해 최저가 및 관측 여부 조회
+            # 관측 최저가는 각 조합의 '마지막 스캔' 가격 기준(현재 최저가) —
+            # 과거에 한순간 나왔던 역대 바닥가가 아니라 최신 관측값들의 최소값
             for out_d, ret_d in pairs:
                 row = con.execute(
-                    "SELECT MIN(price_krw) AS min_p FROM observations "
-                    "WHERE origin=? AND dest=? AND out_date=? AND return_date=?",
+                    "SELECT price_krw FROM observations "
+                    "WHERE origin=? AND dest=? AND out_date=? AND return_date=? "
+                    "ORDER BY id DESC LIMIT 1",
                     (j.origin, j.dest, out_d, ret_d),
                 ).fetchone()
-                if row and row["min_p"] is not None:
+                if row and row["price_krw"] is not None:
                     observed_count += 1
-                    if min_price is None or row["min_p"] < min_price:
-                        min_price = row["min_p"]
+                    if min_price is None or row["price_krw"] < min_price:
+                        min_price = row["price_krw"]
 
         # 최근 스캔 상태 확인
         last_scan = con.execute(
