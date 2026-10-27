@@ -41,30 +41,68 @@ try:
 except Exception:
     WEBHOOK_URL = None
 
-def send_discord_notification(journey_id: str, price: int, out_date: str, return_date: str, airline: str, booking_url: str):
-    """Send a Discord webhook message about a new best price.
-    Parameters:
-        journey_id: identifier of the journey (e.g., ICN_KWE_...)
-        price: price in KRW
-        out_date: departure date string
-        return_date: return date string
-        airline: airline name/code
-        booking_url: URL to the booking page
-    """
+# 주요 공항코드 → 도시명 (한글). 없는 코드는 코드 그대로 표시.
+AIRPORT_CITY = {
+    "ICN": "인천", "GMP": "김포", "PUS": "부산", "CJU": "제주",
+    "YNT": "연태", "KWE": "구이양", "HRB": "할빈", "TAO": "청도",
+    "DLC": "대련", "SHE": "선양", "PEK": "베이징", "PKX": "베이징(대흥)",
+    "PVG": "상하이(푸동)", "SHA": "상하이(훙차오)", "CAN": "광저우",
+    "SZX": "선전", "CTU": "청두", "TFU": "청두", "XIY": "시안",
+    "CGO": "정저우", "WUH": "우한", "CSX": "창사", "NKG": "난징",
+    "HGH": "항저우", "NGB": "닝보", "XMN": "샤먼", "FOC": "푸저우",
+    "KWL": "계림", "KMG": "쿤밍", "LJG": "리장", "SYX": "산야",
+    "HAK": "하이커우", "CKG": "충칭", "URC": "우루무치",
+    "NRT": "도쿄(나리타)", "HND": "도쿄(하네다)", "KIX": "오사카",
+    "CTS": "삿포로", "FUK": "후쿠오카", "OKA": "오키나와",
+    "HAN": "하노이", "SGN": "호치민", "DAD": "다낭", "CXR": "나트랑",
+    "BKK": "방콕", "HKT": "푸껫", "HKG": "홍콩", "MFM": "마카오",
+    "TPE": "타이베이", "MNL": "마닐라", "CEB": "세부",
+    "SIN": "싱가포르", "KUL": "쿠알라룸푸르", "VVO": "블라디보스토크",
+}
+
+
+def _city(code: str) -> str:
+    return AIRPORT_CITY.get(code.upper(), code)
+
+
+def _date_range_short(out_date: str, return_date: str) -> str:
+    """YYYY-MM-DD 두 개를 '12/01~12/07' 처럼 짧게. 연도가 다르면 연도 포함."""
+    try:
+        if len(out_date) == 10 and len(return_date) == 10:
+            o_s = out_date[5:].replace("-", "/")
+            r_s = return_date[5:].replace("-", "/")
+            if out_date[:4] == return_date[:4]:
+                return f"{o_s}~{r_s}"
+            return f"{out_date[:4]}/{o_s}~{r_s}"
+    except Exception:
+        pass
+    return f"{out_date}~{return_date}"
+
+
+def build_discord_message(origin: str, dest: str, price: int, out_date: str,
+                          return_date: str, airline: str | None,
+                          booking_url: str | None):
+    """Discord 메시지 본문(embed)을 만든다. 전송은 하지 않음 — 테스트 가능."""
+    route = f"{_city(origin)}({origin}) → {_city(dest)}({dest})"
+    embed = {
+        "title": f"{route} 새로운 최저가 {price:,}원",
+        "description": f"🗓 {_date_range_short(out_date, return_date)} · ✈ {airline or '?'}"
+                       f"\n제목 클릭 → 예약 페이지",
+        "color": 0x2563eb,
+    }
+    if booking_url:
+        embed["url"] = booking_url
+    return embed
+
+
+def send_discord_notification(origin: str, dest: str, price: int, out_date: str,
+                              return_date: str, airline: str | None,
+                              booking_url: str | None):
+    """Send a Discord webhook message about a new best price."""
     if not WEBHOOK_URL:
         return
-    content = f"✈️ **Flight Monitor 2** - Journey `{journey_id}` 새로운 최저가 발견!"
-    embed = {
-        "title": f"{price:,}원 (KRW)",
-        "description": f"{out_date} ~ {return_date}",
-        "color": 0x2563eb,
-        "fields": [
-            {"name": "Airline", "value": airline, "inline": True},
-            {"name": "Booking", "value": f"[링크]({booking_url})", "inline": True},
-        ],
-        "footer": {"text": "Flight Monitor 2"},
-    }
-    payload = {"content": content, "embeds": [embed]}
+    embed = build_discord_message(origin, dest, price, out_date, return_date, airline, booking_url)
+    payload = {"embeds": [embed]}
     try:
         requests.post(WEBHOOK_URL, json=payload, timeout=5)
     except Exception:
@@ -331,7 +369,7 @@ async def run_journey_batch(journey_id: str):
                         best_overall["airline"] = res.get("best_airline")
                         best_overall["booking_url"] = res.get("booking_url")
                         # Send notification
-                        send_discord_notification(j.id, price, out_date, return_date, res.get("best_airline"), res.get("booking_url"))
+                        send_discord_notification(j.origin, j.dest, price, out_date, return_date, res.get("best_airline"), res.get("booking_url"))
 
 
                 # 다음 스캔 전 안전 딜레이 (차단 방지)
