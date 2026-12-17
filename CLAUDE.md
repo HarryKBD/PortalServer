@@ -39,6 +39,7 @@ PortalServer/
     ├── config_manager2.py   # flights2.yaml CRUD (flock + 원자적 쓰기)
     ├── routers/
     │   ├── doddle.py        # /doddle/*
+    │   ├── card_game.py     # /card_game/* (카드게임 생성: opencode run 헤드리스 → 단일 HTML 번들)
     │   ├── exchange_rate.py # /exchange_rate/*
     │   ├── flight_monitor.py# /flight_monitor/* (스캔은 subprocess로 flight_watch.py 실행)
     │   └── flight_monitor2.py# /flight_monitor2/* (유연 일정 모니터 대시보드)
@@ -46,6 +47,8 @@ PortalServer/
     ├── static/              # 정적 파일 (sortable.min.js)
     └── data/
         ├── flights.db       # 항공 관측/스캔 이력 (observations, scans, journey_scans)
+        ├── card_games.db    # 카드게임 생성 job 이력
+        ├── card_games/      # 생성된 단일 HTML 게임 (job_id/game.html)
         └── stock_all.db     # 기타 데이터
 ```
 
@@ -70,3 +73,6 @@ cron:
 3. `main.py` 에서 `app.include_router(...)` 로 등록
 4. 크롤링 등 헤비 작업은 `scripts/` 의 독립 스크립트로 분리하고,
    서버에서는 BackgroundTasks + subprocess 로 실행 (flight_monitor 패턴 참고)
+5. 외부 에이전트 헤드리스 실행은 card_game 패턴 참고:
+   BackgroundTasks + subprocess 로 `opencode run --archived --auto "<프롬프트>"` 실행
+   (cwd=작업 디렉토리, timeout 600s, 동시 1건 잠금, 산출물 검증 후 결과 파일 생성)

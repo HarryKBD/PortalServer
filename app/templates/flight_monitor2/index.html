@@ -55,6 +55,26 @@
     }
     input:focus, select:focus { outline:none; border-color:var(--accent); }
     .full { grid-column:1 / -1; }
+    /* 공항 자동완성 */
+    .apt-wrap { position:relative; margin-top:4px; }
+    .apt-wrap input { margin-top:0; width:100%; }
+    .apt-hint { display:block; font-size:.68rem; color:var(--muted); margin-top:3px; min-height:1em; font-weight:500; }
+    .apt-list {
+      position:absolute; top:calc(100% + 3px); left:0; right:0; z-index:50;
+      background:#fff; border:1px solid var(--border); border-radius:8px;
+      box-shadow:0 8px 20px rgba(0,0,0,.12); display:none;
+      max-height:240px; overflow-y:auto;
+    }
+    .apt-list.open { display:block; }
+    .apt-item {
+      padding:7px 11px; font-size:.85rem; cursor:pointer;
+      display:flex; gap:8px; align-items:baseline;
+    }
+    .apt-item:hover, .apt-item.active { background:rgba(37,99,235,.08); }
+    .apt-item .code { font-weight:700; color:var(--accent); min-width:36px; }
+    .apt-item .ko { font-weight:600; }
+    .apt-item .en { color:var(--muted); font-size:.73rem; margin-left:auto; text-align:right; }
+    .apt-item.none { color:var(--muted); cursor:default; font-size:.8rem; }
     .checkbox-label { flex-direction:row; align-items:center; gap:8px; cursor:pointer; margin-top:20px; }
     .checkbox-label input { margin-top:0; width:16px; height:16px; cursor:pointer; }
     .form-actions { display:flex; gap:8px; justify-content:flex-end; }
@@ -148,10 +168,18 @@
     <form id="journey-form">
       <div class="form-grid">
         <label>출발 공항
-          <input id="origin" placeholder="ICN" maxlength="4" required style="text-transform:uppercase;">
+          <span class="apt-wrap">
+            <input id="origin" placeholder="예: 인천, ICN" autocomplete="off" required>
+            <span class="apt-hint" id="origin-hint"></span>
+            <div class="apt-list" id="origin-list"></div>
+          </span>
         </label>
         <label>도착 공항
-          <input id="dest" placeholder="KWE" maxlength="4" required style="text-transform:uppercase;">
+          <span class="apt-wrap">
+            <input id="dest" placeholder="예: 구이양, KWE" autocomplete="off" required>
+            <span class="apt-hint" id="dest-hint"></span>
+            <div class="apt-list" id="dest-list"></div>
+          </span>
         </label>
         <label>여행 기간 (일수)
           <input id="duration_days" type="number" min="1" max="60" placeholder="5" value="5" required>
@@ -204,6 +232,107 @@ function showMsg(text, isErr = false) {
   msg.style.display = 'block';
   setTimeout(() => { msg.style.display = 'none'; }, 4000);
 }
+
+// ── 공항 자동완성 (코드 / 한글명 / 영어명 통합 검색) ──────────────
+const AIRPORTS = {{ airports | tojson }};
+const AIRPORT_BY_CODE = new Map(AIRPORTS.map(a => [a.code, a]));
+
+function searchAirports(q) {
+  const query = q.trim().toLowerCase();
+  if (!query) return [];
+  const scored = [];
+  for (const a of AIRPORTS) {
+    const code = a.code.toLowerCase();
+    let score = -1;
+    if (code === query) score = 0;                      // 코드 정확 일치
+    else if (code.startsWith(query)) score = 1;         // 코드 접두
+    else if (a.ko.toLowerCase().includes(query)) score = 2;   // 한글명
+    else if (a.en.toLowerCase().includes(query)) score = 3;   // 영어명
+    if (score >= 0) scored.push([score, a]);
+  }
+  scored.sort((x, y) => x[0] - y[0] || x[1].code.localeCompare(y[1].code));
+  return scored.slice(0, 8).map(s => s[1]);
+}
+
+function updateAptHint(input) {
+  const hint = document.getElementById(input.id + '-hint');
+  const a = AIRPORT_BY_CODE.get(input.value.trim().toUpperCase());
+  hint.textContent = a ? `${a.ko} (${a.en})` : '';
+}
+
+function initAirportInput(input, listEl) {
+  let items = [];
+  let active = -1;
+
+  function close() {
+    listEl.classList.remove('open');
+    listEl.innerHTML = '';
+    items = [];
+    active = -1;
+  }
+
+  function render() {
+    listEl.innerHTML = '';
+    if (!items.length) {
+      listEl.innerHTML = '<div class="apt-item none">일치하는 공항이 없습니다</div>';
+    } else {
+      items.forEach((a, i) => {
+        const div = document.createElement('div');
+        div.className = 'apt-item' + (i === active ? ' active' : '');
+        div.innerHTML = `<span class="code">${a.code}</span><span class="ko">${a.ko}</span><span class="en">${a.en}</span>`;
+        div.addEventListener('mousedown', (e) => {
+          e.preventDefault(); // 라벨 기본 동작(입력 포커스 이동) 방지
+          pick(i);
+        });
+        listEl.appendChild(div);
+      });
+    }
+    listEl.classList.add('open');
+  }
+
+  function pick(i) {
+    if (!items[i]) return;
+    input.value = items[i].code;
+    updateAptHint(input);
+    close();
+    input.focus();
+  }
+
+  function openList() {
+    items = input.value.trim() ? searchAirports(input.value) : AIRPORTS.slice(0, 8);
+    active = items.length ? 0 : -1;
+    render();
+  }
+
+  input.addEventListener('input', () => {
+    updateAptHint(input);
+    openList();
+  });
+  input.addEventListener('focus', () => {
+    if (!listEl.classList.contains('open')) openList();
+  });
+  input.addEventListener('blur', () => setTimeout(close, 120)); // 목록 클릭 시간 확보
+  input.addEventListener('keydown', (e) => {
+    const open = listEl.classList.contains('open');
+    if (e.key === 'ArrowDown' && open && items.length) {
+      e.preventDefault();
+      active = (active + 1) % items.length;
+      render();
+    } else if (e.key === 'ArrowUp' && open && items.length) {
+      e.preventDefault();
+      active = (active - 1 + items.length) % items.length;
+      render();
+    } else if (e.key === 'Enter' && open && active >= 0) {
+      e.preventDefault(); // 선택 확정. 폼 제출은 안 함
+      pick(active);
+    } else if (e.key === 'Escape') {
+      close();
+    }
+  });
+}
+
+initAirportInput(document.getElementById('origin'), document.getElementById('origin-list'));
+initAirportInput(document.getElementById('dest'), document.getElementById('dest-list'));
 
 document.getElementById('btn-toggle-add').addEventListener('click', () => {
   addPanel.style.display = addPanel.style.display === 'none' ? 'block' : 'none';
@@ -281,6 +410,8 @@ function openAddFromJourney(e, id) {
   if (!j) return;
   document.getElementById('origin').value = j.origin;
   document.getElementById('dest').value = j.dest;
+  updateAptHint(document.getElementById('origin'));
+  updateAptHint(document.getElementById('dest'));
   document.getElementById('duration_days').value = j.duration_days;
   document.getElementById('start_date').value = j.start_date;
   document.getElementById('end_date').value = j.end_date;
@@ -308,9 +439,19 @@ async function deleteJourney(e, id) {
 
 document.getElementById('journey-form').addEventListener('submit', async (e) => {
   e.preventDefault();
+  const originVal = document.getElementById('origin').value.trim().toUpperCase();
+  const destVal = document.getElementById('dest').value.trim().toUpperCase();
+  if (!AIRPORT_BY_CODE.has(originVal)) {
+    showMsg('출발 공항을 목록에서 선택하거나 유효한 공항 코드(ICN 등)로 입력하세요.', true);
+    return;
+  }
+  if (!AIRPORT_BY_CODE.has(destVal)) {
+    showMsg('도착 공항을 목록에서 선택하거나 유효한 공항 코드(KWE 등)로 입력하세요.', true);
+    return;
+  }
   const payload = {
-    origin: document.getElementById('origin').value.trim().toUpperCase(),
-    dest: document.getElementById('dest').value.trim().toUpperCase(),
+    origin: originVal,
+    dest: destVal,
     duration_days: parseInt(document.getElementById('duration_days').value, 10),
     start_date: document.getElementById('start_date').value,
     end_date: document.getElementById('end_date').value,

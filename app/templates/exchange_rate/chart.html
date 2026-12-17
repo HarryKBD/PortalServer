@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>환율 정보 · 3통화 갭 차트</title>
+    <!-- 데이터 페치를 최대한 일찍 시작 (차트 라이브러리 로딩과 병렬) -->
+    <script>
+    (function () {
+        var c = new URLSearchParams(location.search).get('code') || 'USD';
+        window._chartDataPromise = fetch('/exchange_rate/api/gap_chart?code=' + c + '&window=3y')
+            .then(function (r) { return r.json(); });
+    })();
+    </script>
+    <!-- TradingView Lightweight Charts — CDN 대신 로컬 서빙 (모바일 CDN 지연 해결) -->
+    <script src="/static/js/lightweight-charts.standalone.production.js"></script>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            min-height: 100vh;
+            font-family: -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+            background: #0c0e14;
+            color: #e8eaf2;
+            padding: 24px;
+        }
+        a { color: #9aa0b8; text-decoration: none; }
+        a:hover { color: #a9b4ff; }
+
+        .page-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 16px;
+            margin-bottom: 20px;
+        }
+        .page-title {
+            margin: 0;
+            font-size: 26px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .title-code { color: #9aa0b8; font-size: 16px; font-weight: 500; }
+        .page-subtitle { margin: 4px 0 0; color: #9aa0b8; font-size: 13px; }
+        .btn-back {
+            display: inline-block;
+            padding: 8px 14px;
+            border: 1px solid rgba(255,255,255,0.12);
+            border-radius: 8px;
+            background: rgba(255,255,255,0.04);
+            font-size: 13px;
+        }
+
+        /* 현재 환율 vs 3년 평균 배지 */
+        .ma3-diff-badge {
+            display: inline-flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+            padding: 12px 22px;
+            border-radius: 12px;
+            background: rgba(22, 25, 32, 0.8);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            min-width: 230px;
+        }
+        .ma3-diff-label { font-size: 11px; color: #9aa0b8; }
+        .ma3-diff-value { font-size: 22px; font-weight: 800; }
+        .ma3-diff-sub { font-size: 11px; color: #9aa0b8; }
+        .diff-above { color: #f14949; }   /* 평균보다 높음 (원 약세) */
+        .diff-below { color: #00bcd4; }   /* 평균보다 낮음 (원 강세) */
+
+        .chart-card {
+            background: rgba(22, 25, 32, 0.7);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            padding: 20px;
+            backdrop-filter: blur(10px);
+            position: relative;
+            max-width: 1280px;
+        }
+        .chart-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 15px;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+        .control-stack { display: flex; flex-direction: column; gap: 10px; }
+        .currency-bar { display: flex; gap: 8px; flex-wrap: wrap; }
+        .btn-currency {
+            background: #1a1e28;
+            border: 1px solid #2f3547;
+            color: #9b9d9e;
+            padding: 7px 14px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 600;
+            transition: all 0.2s ease;
+        }
+        .btn-currency:hover { color: #fff; border-color: #4b5570; }
+        .btn-currency.active {
+            background: #3b82f6;
+            border-color: #3b82f6;
+            color: #fff;
+        }
+        .chart-controls { display: flex; gap: 10px; flex-wrap: wrap; }
+        .btn-period {
+            background: #1e222d;
+            border: 1px solid #2f3547;
+            color: #9b9d9e;
+            padding: 6px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: 500;
+            transition: all 0.2s ease;
+        }
+        .btn-period.active, .btn-period:hover {
+            background: #3b82f6;
+            border-color: #3b82f6;
+            color: #ffffff;
+        }
+        .chart-legend {
+            display: flex;
+            gap: 15px;
+            font-size: 13px;
+            color: #9b9d9e;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+        .legend-item { display: flex; align-items: center; gap: 5px; }
+        .legend-color { width: 12px; height: 4px; border-radius: 2px; }
+
+        .chart-view-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            width: 100%;
+            background-color: #161920;
+            border-radius: 8px;
+            overflow: hidden;
+            padding: 10px 0;
+        }
+        .chart-wrapper { position: relative; width: 100%; }
+        #price-chart { height: 500px; }
+
+        .chart-loading {
+            position: absolute;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 50;
+            padding: 10px 24px;
+            border-radius: 8px;
+            background: rgba(12, 14, 18, 0.85);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            color: #e8eaf2;
+            font-size: 14px;
+            font-weight: 600;
+            display: none;
+            pointer-events: none;
+        }
+
+        .chart-legend-overlay {
+            position: absolute;
+            top: 12px; left: 15px;
+            z-index: 10;
+            pointer-events: none;
+            font-size: 11px;
+            color: #c4c6c8;
+            background: rgba(12, 14, 18, 0.85);
+            padding: 8px 12px;
+            border-radius: 6px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            align-items: flex-start;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+        }
+        .legend-row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+        .legend-label-tag {
+            font-size: 10px; font-weight: 700;
+            padding: 1px 5px; border-radius: 3px;
+            background: rgba(255, 255, 255, 0.06);
+            color: #9b9d9e; text-transform: uppercase;
+        }
+        .legend-label-tag.latest { color: #10b981; background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.2); }
+        .legend-label-tag.hover  { color: #3b82f6; background: rgba(59, 130, 246, 0.1); border: 1px solid rgba(59, 130, 246, 0.2); }
+        .legend-overlay-val { font-weight: 600; margin-left: 2px; }
+
+        .detail-tooltip {
+            position: absolute;
+            top: 30px; left: 20px;
+            z-index: 100;
+            background: rgba(22, 25, 32, 0.9);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 6px;
+            padding: 10px 15px;
+            font-size: 12px;
+            color: #e2e8f0;
+            pointer-events: none;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+            display: none;
+            line-height: 1.6;
+        }
+        .tooltip-title { font-weight: 700; margin-bottom: 5px; color: #3b82f6; border-bottom: 1px solid rgba(255, 255, 255, 0.1); padding-bottom: 3px; }
+        .tooltip-row { display: flex; justify-content: space-between; gap: 20px; }
+        .tooltip-val { font-weight: 600; }
+        .color-red { color: #f14949; }
+        .color-blue { color: #42a5f5; }
+        .unit-note { font-size: 11px; color: #64748b; margin-top: 6px; }
+    </style>
+</head>
+<body>
+    <div class="page-header">
+        <div>
+            <h1 class="page-title">
+                <a class="btn-back" href="/exchange_rate/"><i>&larr;</i> Exchange Rate</a>
+                <span id="page-title">USD/KRW 원달러 환율</span>
+                <span id="title-code" class="title-code">KRW=X · 20년</span>
+            </h1>
+            <p id="page-subtitle" class="page-subtitle">일별 캔들 + 이동평균선 (1년/2년/3년, 달력 기준) — 오늘 시세는 장중 실시간 수집값으로 표시</p>
+        </div>
+        <div class="ma3-diff-badge">
+            <span class="ma3-diff-label">현재 환율 vs 3년 평균</span>
+            <span id="ma3-diff-value" class="ma3-diff-value">로딩 중…</span>
+            <span id="ma3-diff-sub" class="ma3-diff-sub"></span>
+        </div>
+    </div>
+
+    <div class="chart-card">
+        <div class="chart-header">
+            <div class="control-stack">
+                <div class="currency-bar" id="currency-bar">
+                    <button class="btn-currency active" data-code="USD" onclick="setCurrency('USD')">🇺🇸 원/달러</button>
+                    <button class="btn-currency" data-code="JPY" onclick="setCurrency('JPY')">🇯🇵 원/100엔</button>
+                    <button class="btn-currency" data-code="CNY" onclick="setCurrency('CNY')">🇨🇳 원/위안</button>
+                </div>
+                <div class="chart-controls">
+                    <button class="btn-period" onclick="setViewPeriod(180)">6개월</button>
+                    <button class="btn-period" onclick="setViewPeriod(365)">1년</button>
+                    <button class="btn-period active" onclick="setViewPeriod(1095)">3년</button>
+                    <button class="btn-period" onclick="setViewPeriod(1825)">5년</button>
+                    <button class="btn-period" onclick="setViewPeriod(0)">전체 (20년)</button>
+                </div>
+            </div>
+            <div class="chart-legend">
+                <div class="legend-item"><span class="legend-color" style="background-color: #ffb300;"></span><span>MA 1년</span></div>
+                <div class="legend-item"><span class="legend-color" style="background-color: #00bcd4;"></span><span>MA 2년</span></div>
+                <div class="legend-item"><span class="legend-color" style="background-color: #ff69b4;"></span><span>MA 3년</span></div>
+                <div class="legend-item"><span class="legend-color" style="background: linear-gradient(90deg,#f14949 50%,#00bcd4 50%);"></span><span>3년평균 대비 갭% (좌축)</span></div>
+            </div>
+        </div>
+
+        <div class="chart-view-panel">
+            <div class="chart-wrapper">
+                <div id="price-legend" class="chart-legend-overlay"></div>
+                <div id="price-chart"></div>
+                <div id="info-tooltip" class="detail-tooltip"></div>
+                <div id="chart-loading" class="chart-loading">로딩 중…</div>
+            </div>
+        </div>
+        <div class="unit-note" id="unit-note">오른쪽 축: 환율(원) · 왼쪽 축: 3년 평균 대비 갭(%) — 0선 위는 원 약세, 아래는 원 강세</div>
+    </div>
+
+<script>
+    const CURRENCIES = {
+        USD: { label: '원/달러',  unit: '원/달러',  ticker: 'KRW=X',    flag: '🇺🇸' },
+        JPY: { label: '원/100엔', unit: '원/100엔', ticker: 'JPYKRW=X', flag: '🇯🇵' },
+        CNY: { label: '원/위안',  unit: '원/위안',  ticker: 'KRWCNY=X', flag: '🇨🇳' },
+    };
+    const WINDOW_BY_DAYS = { 180: '6m', 365: '1y', 1095: '3y', 1825: '5y', 0: 'all' };
+    const ROWS_BY_KEY = { '6m': 128, '1y': 260, '3y': 780, '5y': 1300, 'all': Infinity };
+
+    let currentCode = new URLSearchParams(location.search).get('code') || 'USD';
+    if (!CURRENCIES[currentCode]) currentCode = 'USD';
+    const cache = { USD: {}, JPY: {}, CNY: {} };   // code -> { window -> payload }
+
+    let fullChartData = [], currentMeta = null;
+    let priceChart = null, priceSeries = null, ma1ySeries = null, ma2ySeries = null,
+        ma3ySeries = null, gapSeries = null, resizeObserver = null;
+    let currentDays = 1095, viewRequestId = 0;
+
+    document.addEventListener("DOMContentLoaded", function () {
+        updateCurrencyTabs();
+        const p = window._chartDataPromise ||
+            fetch(`/exchange_rate/api/gap_chart?code=${currentCode}&window=3y`).then(r => r.json());
+        p.then(payload => {
+            cache[payload.code][payload.window] = payload;
+            renderPayload(payload);
+            setViewRange(currentDays);
+            requestAnimationFrame(() => setViewRange(currentDays));
+        }).catch(err => {
+            console.error("Failed to load chart data:", err);
+            const el = document.getElementById('chart-loading');
+            if (el) { el.textContent = '환율 데이터 로드 실패'; el.style.display = 'block'; }
+        });
+    });
+
+    // ── 차트 생성 (통화/기간 전환 시 재생성 — 시리즈 타입이 달라지므로 가장 안전) ──
+    function buildChart() {
+        const container = document.getElementById('price-chart');
+        if (resizeObserver) { resizeObserver.disconnect(); resizeObserver = null; }
+        if (priceChart) { try { priceChart.remove(); } catch (e) {} priceChart = null; }
+        container.innerHTML = '';
+
+        const width = container.clientWidth || container.parentElement.clientWidth || 300;
+        priceChart = LightweightCharts.createChart(container, {
+            width: width,
+            height: 500,
+            // v4는 반드시 background 객체 문법 (문자열은 무시되어 흰 캔버스가 됨)
+            layout: { background: { type: 'solid', color: '#161920' }, textColor: '#c4c6c8' },
+            grid: { vertLines: { color: '#232731' }, horzLines: { color: '#232731' } },
+            crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
+            // 오른쪽: 환율(상단) / 왼쪽: 갭 %(하단) — 스케일이 다르므로 축 2개
+            rightPriceScale: { borderVisible: false, scaleMargins: { top: 0.06, bottom: 0.30 } },
+            leftPriceScale:  { visible: true, borderVisible: false, scaleMargins: { top: 0.76, bottom: 0.02 } },
+            timeScale: { borderVisible: false, rightOffset: 5, minBarSpacing: 0.2 },
+        });
+        window._priceChart = priceChart;   // 디버그/검증용
+
+        if (currentMeta.has_ohlc) {
+            priceSeries = priceChart.addCandlestickSeries({
+                upColor: '#f14949', downColor: '#42a5f5',
+                borderUpColor: '#f14949', borderDownColor: '#42a5f5',
+                wickUpColor: '#f14949', wickDownColor: '#42a5f5',
+                priceScaleId: 'right',
+                priceFormat: { type: 'price', precision: 2, minMove: 0.01 },
+            });
+        } else {
+            // JPY/CNY는 close만 저장돼 OHLC가 모두 동일 → 종가 라인으로 표시
+            priceSeries = priceChart.addLineSeries({
+                color: '#e8eaf2', lineWidth: 2, priceScaleId: 'right',
+                priceFormat: { type: 'price', precision: 2, minMove: 0.01 },
+            });
+        }
+        ma1ySeries = priceChart.addLineSeries({ color: '#ffb300', lineWidth: 1.5, priceScaleId: 'right' });
+        ma2ySeries = priceChart.addLineSeries({ color: '#00bcd4', lineWidth: 1.5, priceScaleId: 'right' });
+        ma3ySeries = priceChart.addLineSeries({ color: '#ff69b4', lineWidth: 1.5, priceScaleId: 'right' });
+
+        gapSeries = priceChart.addHistogramSeries({
+            priceScaleId: 'left',
+            priceFormat: { type: 'custom', minMove: 0.1, formatter: v => v.toFixed(1) + '%' },
+            priceLineVisible: false,
+            lastValueVisible: true,
+        });
+        gapSeries.createPriceLine({
+            price: 0, color: '#64748b', lineWidth: 1, lineStyle: 2,
+            axisLabelVisible: true, title: '0%',
+        });
+
+        refillSeries();
+
+        priceChart.subscribeCrosshairMove(param => {
+            if (!param || !param.point) {
+                updateLegendOverlays(null, false);
+                updateTooltip(null, null);
+                return;
+            }
+            const t = timeToString(param.time);
+            const record = t ? fullChartData.find(d => d.time === t) : null;
+            updateLegendOverlays(record, !!record);
+            updateTooltip(param, record);
+        });
+        document.querySelector('.chart-view-panel').addEventListener('mouseleave', () => {
+            updateLegendOverlays(null, false);
+            updateTooltip(null, null);
+        });
+        updateLegendOverlays(null, false);
+
+        resizeObserver = new ResizeObserver(entries => {
+            if (entries.length === 0 || !entries[0].contentRect) return;
+            const w = entries[0].contentRect.width;
+            if (w > 0 && priceChart) priceChart.resize(w, 500);
+        });
+        resizeObserver.observe(container);
+    }
+
+    function refillSeries() {
+        const priceData = [], ma1 = [], ma2 = [], ma3 = [], gap = [];
+        const seen = new Set();
+        fullChartData.forEach(d => {
+            if (!d.time || seen.has(d.time)) return;
+            seen.add(d.time);
+            if (currentMeta.has_ohlc)
+                priceData.push({ time: d.time, open: d.open, high: d.high, low: d.low, close: d.close });
+            else
+                priceData.push({ time: d.time, value: d.close });
+            if (d.ma1y != null) ma1.push({ time: d.time, value: d.ma1y });
+            if (d.ma2y != null) ma2.push({ time: d.time, value: d.ma2y });
+            if (d.ma3y != null) ma3.push({ time: d.time, value: d.ma3y });
+            if (d.gap_pct != null)
+                gap.push({
+                    time: d.time, value: d.gap_pct,
+                    color: d.gap_pct >= 0 ? 'rgba(241,73,73,0.55)' : 'rgba(0,188,212,0.55)',
+                });
+        });
+        priceSeries.setData(priceData);
+        ma1ySeries.setData(ma1);
+        ma2ySeries.setData(ma2);
+        ma3ySeries.setData(ma3);
+        gapSeries.setData(gap);
+    }
+
+    function renderPayload(payload) {
+        currentMeta = payload;
+        currentCode = payload.code;
+        fullChartData = payload.data || [];
+        buildChart();
+        updateMa3Diff();
+        updateCurrencyUI();
+        updateCurrencyTabs();
+    }
+
+    function updateCurrencyUI() {
+        const m = CURRENCIES[currentCode];
+        document.getElementById('page-title').textContent = `${m.flag} ${m.label} 환율`;
+        document.getElementById('title-code').textContent =
+            `${currentMeta.ticker} · ${currentMeta.has_ohlc ? '일별 캔들' : '일별 종가'} · 20년`;
+        document.getElementById('page-subtitle').textContent =
+            currentCode === 'USD'
+                ? '일별 캔들 + 이동평균선(1/2/3년, 달력 기준) + 3년 평균 대비 갭% — 오늘 시세는 장중 실시간 수집값'
+                : '일별 종가 + 이동평균선(1/2/3년, 달력 기준) + 3년 평균 대비 갭% — exchange_daily_fx 20년 히스토리';
+        document.getElementById('unit-note').textContent =
+            `오른쪽 축: ${m.unit} · 왼쪽 축: 3년 평균 대비 갭(%) — 0선 위는 원 약세, 아래는 원 강세 · 출처: ${currentMeta.source}`;
+    }
+
+    function updateCurrencyTabs() {
+        document.querySelectorAll('.btn-currency').forEach(b =>
+            b.classList.toggle('active', b.dataset.code === currentCode));
+    }
+
+    function setCurrency(code) {
+        if (!CURRENCIES[code] || code === currentCode) return;
+        currentCode = code;
+        history.replaceState(null, '', code === 'USD' ? location.pathname : `?code=${code}`);
+        updateCurrencyTabs();
+        loadWindow(WINDOW_BY_DAYS[currentDays], true);
+    }
+
+    function updateMa3Diff() {
+        const el = document.getElementById('ma3-diff-value');
+        const sub = document.getElementById('ma3-diff-sub');
+        if (!el || !currentMeta || !currentMeta.current) return;
+        const c = currentMeta.current;
+        if (c.gap_pct == null || c.ma3y == null) { el.innerText = '-'; sub.innerText = ''; return; }
+        el.innerText = (c.gap_pct > 0 ? '+' : '') + c.gap_pct.toFixed(2) + '%';
+        el.classList.remove('diff-above', 'diff-below');
+        el.classList.add(c.gap_pct >= 0 ? 'diff-above' : 'diff-below');
+        sub.innerText = `현재 ${numFormat(c.close)} ${CURRENCIES[currentCode].unit} · 3년 평균 ${numFormat(c.ma3y)}`;
+    }
+
+    function timeToString(time) {
+        if (!time) return null;
+        if (typeof time === 'string') return time;
+        if (typeof time === 'object' && time.year)
+            return `${time.year}-${String(time.month).padStart(2,'0')}-${String(time.day).padStart(2,'0')}`;
+        if (typeof time === 'number') {
+            const d = new Date(time * 1000);
+            return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+        }
+        return null;
+    }
+
+    function numFormat(v) {
+        return v !== undefined && v !== null
+            ? v.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 }) : '-';
+    }
+    function gapFormat(v) {
+        return v == null ? '-' : (v > 0 ? '+' : '') + v.toFixed(2) + '%';
+    }
+    function gapColor(v) { return v == null ? '#9b9d9e' : (v >= 0 ? '#f14949' : '#00bcd4'); }
+
+    function ohlcCols(r) {
+        if (!currentMeta.has_ohlc) return `<span>종가: <span class="legend-overlay-val">${numFormat(r.close)}</span></span>`;
+        const up = r.close >= r.open;
+        return `<span>시가: <span class="legend-overlay-val">${numFormat(r.open)}</span></span>
+                <span>고가: <span class="legend-overlay-val">${numFormat(r.high)}</span></span>
+                <span>저가: <span class="legend-overlay-val">${numFormat(r.low)}</span></span>
+                <span>종가: <span class="legend-overlay-val" style="color:${up ? '#f14949' : '#42a5f5'}">${numFormat(r.close)}</span></span>`;
+    }
+
+    function updateLegendOverlays(record, isHover) {
+        const legend = document.getElementById('price-legend');
+        if (!legend || fullChartData.length === 0) return;
+        const latest = fullChartData[fullChartData.length - 1];
+        const latestHTML = `
+            <div class="legend-row">
+                <span class="legend-label-tag latest">최근 기준</span>
+                <span>날짜: <span class="legend-overlay-val">${latest.time}</span></span>
+                ${ohlcCols(latest)}
+                <span>MA1년: <span class="legend-overlay-val" style="color:#ffb300;">${numFormat(latest.ma1y)}</span></span>
+                <span>MA2년: <span class="legend-overlay-val" style="color:#00bcd4;">${numFormat(latest.ma2y)}</span></span>
+                <span>MA3년: <span class="legend-overlay-val" style="color:#ff69b4;">${numFormat(latest.ma3y)}</span></span>
+                <span>갭%: <span class="legend-overlay-val" style="color:${gapColor(latest.gap_pct)}">${gapFormat(latest.gap_pct)}</span></span>
+            </div>`;
+        let hoverHTML;
+        if (isHover && record) {
+            hoverHTML = `
+                <div class="legend-row">
+                    <span class="legend-label-tag hover">선택 위치</span>
+                    <span>날짜: <span class="legend-overlay-val">${record.time}</span></span>
+                    ${ohlcCols(record)}
+                    <span>MA1년: <span class="legend-overlay-val" style="color:#ffb300;">${numFormat(record.ma1y)}</span></span>
+                    <span>MA2년: <span class="legend-overlay-val" style="color:#00bcd4;">${numFormat(record.ma2y)}</span></span>
+                    <span>MA3년: <span class="legend-overlay-val" style="color:#ff69b4;">${numFormat(record.ma3y)}</span></span>
+                    <span>갭%: <span class="legend-overlay-val" style="color:${gapColor(record.gap_pct)}">${gapFormat(record.gap_pct)}</span></span>
+                </div>`;
+        } else {
+            hoverHTML = `<div class="legend-row" style="color:#64748b;font-style:italic;">
+                <span class="legend-label-tag hover" style="background:rgba(255,255,255,0.02);color:#64748b;">선택 위치</span>
+                <span>차트 위에 마우스를 올리면 해당 날짜의 지표가 표기됩니다.</span></div>`;
+        }
+        legend.innerHTML = latestHTML + hoverHTML;
+    }
+
+    function updateTooltip(param, record) {
+        const tooltip = document.getElementById('info-tooltip');
+        if (!tooltip) return;
+        if (!param || !record) { tooltip.style.display = 'none'; return; }
+        const up = record.close >= record.open;
+        const ohlc = currentMeta.has_ohlc ? `
+            <div class="tooltip-row"><span>시가:</span><span class="tooltip-val">${numFormat(record.open)}</span></div>
+            <div class="tooltip-row"><span>고가:</span><span class="tooltip-val">${numFormat(record.high)}</span></div>
+            <div class="tooltip-row"><span>저가:</span><span class="tooltip-val">${numFormat(record.low)}</span></div>
+            <div class="tooltip-row"><span>종가:</span><span class="tooltip-val ${up ? 'color-red' : 'color-blue'}">${numFormat(record.close)}</span></div>`
+            : `<div class="tooltip-row"><span>종가:</span><span class="tooltip-val">${numFormat(record.close)}</span></div>`;
+        tooltip.innerHTML = `
+            <div class="tooltip-title">${record.time} · ${CURRENCIES[currentCode].unit}</div>
+            ${ohlc}
+            <hr style="border:0;border-top:1px solid rgba(255,255,255,0.08);margin:5px 0;">
+            <div class="tooltip-row"><span>MA 1년:</span><span class="tooltip-val" style="color:#ffb300;">${numFormat(record.ma1y)}</span></div>
+            <div class="tooltip-row"><span>MA 2년:</span><span class="tooltip-val" style="color:#00bcd4;">${numFormat(record.ma2y)}</span></div>
+            <div class="tooltip-row"><span>MA 3년:</span><span class="tooltip-val" style="color:#ff69b4;">${numFormat(record.ma3y)}</span></div>
+            <div class="tooltip-row"><span>3년 대비 갭:</span><span class="tooltip-val" style="color:${gapColor(record.gap_pct)}">${gapFormat(record.gap_pct)}</span></div>`;
+        if (param.point) {
+            const c = document.getElementById('price-chart');
+            const w = c.clientWidth || c.parentElement.clientWidth || 300;
+            let left = param.point.x + 15;
+            if (left + 200 > w) left = param.point.x - 215;
+            tooltip.style.left = left + 'px';
+            tooltip.style.top = (param.point.y + 15) + 'px';
+            tooltip.style.display = 'block';
+        } else tooltip.style.display = 'none';
+    }
+
+    function findLoadedKeyCovering(key) {
+        const need = ROWS_BY_KEY[key];
+        let best = null, bestRows = Infinity;
+        for (const k in cache[currentCode]) {
+            if (key !== 'all' && k === 'all') continue;   // 월봉은 일봉 기간 대체 불가
+            const r = ROWS_BY_KEY[k];
+            if (r >= need && r < bestRows) { bestRows = r; best = k; }
+        }
+        return best;
+    }
+
+    function loadWindow(key, showLoading) {
+        const reqId = ++viewRequestId;
+        const cover = findLoadedKeyCovering(key);
+        const useKey = cover || key;
+        const cached = cache[currentCode][useKey];
+        if (cached) {
+            renderPayload(cached);
+            setViewRange(currentDays);
+            requestAnimationFrame(() => setViewRange(currentDays));
+            hideLoading();
+            return;
+        }
+        const loadingEl = document.getElementById('chart-loading');
+        if (showLoading && loadingEl) { loadingEl.textContent = '로딩 중…'; loadingEl.style.display = 'block'; }
+        fetch(`/exchange_rate/api/gap_chart?code=${currentCode}&window=${useKey}`)
+            .then(r => r.json())
+            .then(payload => {
+                if (reqId !== viewRequestId) return;
+                cache[payload.code][payload.window] = payload;
+                renderPayload(payload);
+                setViewRange(currentDays);
+                requestAnimationFrame(() => setViewRange(currentDays));
+                hideLoading();
+            })
+            .catch(err => {
+                console.error('Failed to load window data:', err);
+                if (reqId === viewRequestId && loadingEl) {
+                    loadingEl.textContent = '데이터 로드 실패';
+                    setTimeout(hideLoading, 2000);
+                }
+            });
+    }
+
+    function hideLoading() {
+        const el = document.getElementById('chart-loading');
+        if (el) { el.textContent = '로딩 중…'; el.style.display = 'none'; }
+    }
+
+    function setViewPeriod(days) {
+        currentDays = days;
+        const buttons = document.querySelectorAll('.btn-period');
+        buttons.forEach(b => b.classList.remove('active'));
+        const idx = { 180: 0, 365: 1, 1095: 2, 1825: 3, 0: 4 }[days];
+        if (buttons[idx]) buttons[idx].classList.add('active');
+        loadWindow(WINDOW_BY_DAYS[days], true);
+    }
+
+    function setViewRange(days) {
+        if (!priceChart || fullChartData.length === 0) return;
+        if (days === 0) { priceChart.timeScale().fitContent(); return; }
+        const len = fullChartData.length;
+        const fromIdx = Math.max(0, len - Math.round(days / 365 * 260));
+        priceChart.timeScale().setVisibleRange({
+            from: fullChartData[fromIdx].time,
+            to: fullChartData[len - 1].time,
+        });
+    }
+</script>
+</body>
+</html>

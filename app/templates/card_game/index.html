@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>카드게임 생성 · Portal</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+                   "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+      background: linear-gradient(135deg, #1a1d2e 0%, #2a2f4a 100%);
+      color: #e8eaf2; display: flex; justify-content: center; padding: 32px 20px 60px;
+    }
+    .wrap { max-width: 860px; width: 100%; }
+    header { margin-bottom: 24px; }
+    .back { color: #9aa0b8; font-size: 13px; text-decoration: none; }
+    .back:hover { color: #c7cce3; }
+    h1 { margin: 10px 0 6px; font-size: 26px; font-weight: 700; letter-spacing: -0.4px; }
+    .sub { color: #9aa0b8; font-size: 14px; }
+    .panel {
+      background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 14px; padding: 20px; margin-bottom: 18px;
+    }
+    .panel h2 { margin: 0 0 12px; font-size: 15px; font-weight: 600; color: #a9b4ff; }
+    textarea {
+      width: 100%; min-height: 150px; resize: vertical;
+      background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.14);
+      border-radius: 10px; color: #e8eaf2;
+      font: 500 13.5px/1.6 ui-monospace, Menlo, monospace; padding: 12px;
+    }
+    textarea:focus { outline: none; border-color: rgba(169,180,255,0.55); }
+    .hint { margin-top: 10px; color: #8b91ab; font-size: 12.5px; line-height: 1.6; }
+    .hint code { background: rgba(255,255,255,0.07); padding: 1px 6px; border-radius: 5px; }
+    .actions { margin-top: 12px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    button, .btn {
+      font: inherit; font-weight: 600; font-size: 14px; color: #1a1d2e;
+      background: #a9b4ff; border: 0; border-radius: 10px; padding: 10px 18px;
+      cursor: pointer; text-decoration: none; display: inline-block;
+    }
+    button:disabled { background: rgba(255,255,255,0.12); color: #7d829c; cursor: not-allowed; }
+    .btn.ghost { background: transparent; border: 1px solid rgba(255,255,255,0.2); color: #c7cce3; }
+    .err { color: #fca5a5; font-size: 13px; }
+    .ok { color: #6ee7b7; font-size: 13px; }
+    .warn { color: #fcd34d; font-size: 13px; }
+    #parseInfo { margin-top: 10px; min-height: 18px; }
+    #pairsPreview { margin-top: 8px; color: #9aa0b8; font-size: 12px; line-height: 1.9; }
+    .statusline { font-size: 14.5px; display: flex; align-items: center; gap: 10px; }
+    .spin {
+      width: 14px; height: 14px; flex: none; border-radius: 50%;
+      border: 2px solid rgba(255,255,255,0.25); border-top-color: #a9b4ff;
+      animation: rot 1s linear infinite;
+    }
+    @keyframes rot { to { transform: rotate(360deg); } }
+    .btnrow { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+    #resultErr { color: #fca5a5; font-size: 12.5px; line-height: 1.6; white-space: pre-wrap; word-break: break-word; margin: 0; }
+    iframe { width: 100%; height: 820px; border: 0; border-radius: 12px; background: #fff6e3; }
+    .hist { display: flex; flex-direction: column; gap: 8px; }
+    .hrow {
+      display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+      padding: 10px 12px; background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.07); border-radius: 10px; font-size: 13px;
+    }
+    .hrow .st { flex: none; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
+    .st.done { background: rgba(16,185,129,0.15); color: #6ee7b7; }
+    .st.running { background: rgba(245,158,11,0.15); color: #fcd34d; }
+    .st.error { background: rgba(239,68,68,0.15); color: #fca5a5; }
+    .hrow .t { font-weight: 600; }
+    .hrow .m { color: #8b91ab; font-size: 12px; }
+    .hrow .sp { flex: 1; }
+    .hrow a { color: #a9b4ff; font-size: 12.5px; text-decoration: none; font-weight: 600; }
+    .hrow a:hover { text-decoration: underline; }
+    .hrow .herr { flex-basis: 100%; color: #fca5a5; font-size: 12px; line-height: 1.5; white-space: pre-wrap; word-break: break-word; }
+    .empty { color: #8b91ab; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <a class="back" href="/">&larr; Portal</a>
+      <h1>카드게임 생성</h1>
+      <div class="sub">두 단어씩 짝지은 단어 쌍을 입력하면 같은그림찾기 카드게임을 만들어 드립니다. (한국어↔중국어, 한국어↔한국어 설명 등 모두 가능)</div>
+    </header>
+
+    <section class="panel">
+      <h2>1. 단어 리스트 입력</h2>
+      <textarea id="rawText" spellcheck="false"
+        placeholder='{"음식", "食物"}, {"가방", "包"}, ... (5~20쌍)&#10;또는 "사과", "배", "온도계", ... (단어 나열 → 자기 짝)&#10;또는 [{"ko":"음식","zh":"食物"}, ...]'></textarea>
+      <div class="hint">형식: <code>{"한국어", "중국어"}, {...}</code> — 5~20쌍 입력 (21쌍부터는 앞의 20쌍만 사용됩니다)</div>
+      <div id="parseInfo" class="warn">입력 대기 중…</div>
+      <div id="pairsPreview"></div>
+      <div class="actions">
+        <button id="btnGen" disabled>게임 생성</button>
+        <span id="genErr" class="err"></span>
+      </div>
+    </section>
+
+    <section class="panel" id="progressPanel" hidden>
+      <h2>2. 생성 중</h2>
+      <div class="statusline"><span class="spin"></span><span id="progressText">생성 준비 중…</span></div>
+      <div class="hint">보통 1~3분 소요됩니다. 페이지를 열어두면 자동으로 갱신되고, 닫았다가 다시 열어도 진행 상황이 이어집니다.</div>
+    </section>
+
+    <section class="panel" id="resultPanel" hidden>
+      <h2 id="resultTitle">3. 결과</h2>
+      <div class="btnrow">
+        <button id="btnTry">&#9654; Try this file</button>
+        <a id="btnDownload" class="btn" download>&#11015; Download</a>
+        <a id="btnOpenTab" class="btn ghost" target="_blank" rel="noopener">새 탭에서 열기</a>
+      </div>
+      <p id="resultErr"></p>
+      <iframe id="frame" hidden title="게임 미리보기"></iframe>
+    </section>
+
+    <section class="panel">
+      <h2>생성 히스토리</h2>
+      <div id="history" class="hist"><span class="empty">불러오는 중…</span></div>
+    </section>
+  </div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const MIN_PAIRS = 5, MAX_PAIRS = 20;
+let pollTimer = null;
+
+/* ── 입력 파싱 (서버 _normalize_pairs 와 동일 규칙) ── */
+function parsePairs(raw) {
+  let t = raw.replace(/[\u201c\u201d]/g, '"').replace(/[\u2018\u2019]/g, "'");
+  const pairs = [];
+  try {
+    const data = JSON.parse(t);
+    if (Array.isArray(data)) {
+      for (const it of data) {
+        if (it && typeof it === "object" && !Array.isArray(it)) {
+          if (typeof it.ko === "string" && it.ko.trim() && typeof it.zh === "string" && it.zh.trim())
+            pairs.push({ ko: it.ko.trim(), zh: it.zh.trim() });
+        } else if (Array.isArray(it) && it.length === 2 &&
+                   it.every(x => typeof x === "string" && x.trim())) {
+          pairs.push({ ko: it[0].trim(), zh: it[1].trim() });
+        }
+      }
+    }
+  } catch (e) { /* JSON 아님 → 튜플 파싱으로 폴백 */ }
+  if (!pairs.length) {
+    for (const block of (t.match(/\{[^{}]*\}/g) || [])) {
+      const parts = block.slice(1, -1).split(",")
+        .map(s => s.trim().replace(/^['"]+|['"]+$/g, "").trim()).filter(Boolean);
+      if (parts.length === 2) pairs.push({ ko: parts[0], zh: parts[1] });
+    }
+  }
+  if (!pairs.length) {
+    // 단어 나열: "사과", "배", "온도계" (따옴표 생략 가능) → 자기 짝으로 해석
+    const seen = new Set();
+    for (const w of t.replace(/[{}]/g, "").split(",")) {
+      const word = w.trim().replace(/^['"]+|['"]+$/g, "").trim();
+      if (word && !seen.has(word)) { seen.add(word); pairs.push({ ko: word, zh: word }); }
+    }
+  }
+  return pairs;
+}
+
+function esc(s) { const d = document.createElement("div"); d.textContent = s ?? ""; return d.innerHTML; }
+
+function refreshParse() {
+  const raw = $("rawText").value.trim();
+  const el = $("parseInfo");
+  $("genErr").textContent = "";
+  if (!raw) { el.textContent = "입력 대기 중…"; el.className = "warn"; $("btnGen").disabled = true; $("pairsPreview").textContent = ""; return; }
+  const pairs = parsePairs(raw);
+  if (!pairs.length) { el.textContent = "단어 쌍을 인식하지 못했습니다 — 형식을 확인해 주세요."; el.className = "err"; $("btnGen").disabled = true; $("pairsPreview").textContent = ""; return; }
+  if (pairs.length < MIN_PAIRS) { el.textContent = `${pairs.length}쌍 인식 — 5개 이상 입력해주세요`; el.className = "err"; $("btnGen").disabled = true; $("pairsPreview").textContent = ""; return; }
+  const extra = pairs.length > MAX_PAIRS ? ` (총 ${pairs.length}쌍 중 앞의 ${MAX_PAIRS}쌍 사용)` : "";
+  el.textContent = `${Math.min(pairs.length, MAX_PAIRS)}쌍 인식 ✓${extra}`;
+  el.className = "ok";
+  $("pairsPreview").innerHTML = pairs.slice(0, MAX_PAIRS)
+    .map((p, i) => `${i + 1}. <b>${esc(p.ko)}</b> ↔ ${esc(p.zh)}`).join("&nbsp;&nbsp;");
+  $("btnGen").disabled = false;
+}
+
+/* ── 생성 요청 + 폴링 ── */
+async function generate() {
+  $("genErr").textContent = "";
+  let res;
+  try {
+    res = await fetch("/card_game/api/generate", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ raw_text: $("rawText").value }),
+    });
+  } catch (e) { $("genErr").textContent = "서버에 연결할 수 없습니다."; return; }
+  if (!res.ok) {
+    let msg = `오류 (${res.status})`;
+    try { msg = (await res.json()).detail || msg; } catch (e) {}
+    $("genErr").textContent = msg;
+    return;
+  }
+  const job = await res.json();
+  $("progressPanel").hidden = false;
+  $("resultPanel").hidden = true;
+  $("resultErr").textContent = "";
+  $("progressText").textContent = `생성 준비 중… (${job.game_dir})`;
+  startPoll(job.job_id);
+}
+
+function startPoll(id) {
+  if (pollTimer) clearInterval(pollTimer);
+  pollTimer = setInterval(async () => {
+    let r;
+    try { r = await fetch(`/card_game/api/jobs/${id}`); } catch (e) { return; }
+    if (!r.ok) { clearInterval(pollTimer); pollTimer = null; return; }
+    const job = await r.json();
+    if (job.status === "running") {
+      const started = new Date(job.created_at).getTime();
+      const el = Math.max(0, Math.floor((Date.now() - started) / 1000));
+      const mmss = `${String(Math.floor(el / 60)).padStart(2, "0")}:${String(el % 60).padStart(2, "0")}`;
+      $("progressText").textContent = `생성 중… 경과 ${mmss} (${job.game_dir || ""})`;
+      return;
+    }
+    clearInterval(pollTimer); pollTimer = null;
+    $("progressPanel").hidden = true;
+    if (job.status === "done") renderResult(job); else renderError(job);
+    loadHistory();
+  }, 2000);
+}
+
+/* ── 결과 렌더 ── */
+function renderResult(job) {
+  $("resultPanel").hidden = false;
+  $("resultTitle").textContent = `✅ ${job.game_dir} 생성 완료 — ${job.title}`;
+  $("btnDownload").href = job.download_url;
+  $("btnOpenTab").href = job.play_url;
+  const f = $("frame");
+  f.hidden = true; f.removeAttribute("src"); f.dataset.url = job.play_url;
+  $("btnTry").textContent = "▶ Try this file";
+  $("resultPanel").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function renderError(job) {
+  $("resultPanel").hidden = false;
+  $("resultTitle").textContent = `❌ ${job.game_dir || "job #" + job.id} 생성 실패`;
+  $("btnDownload").href = "#"; $("btnOpenTab").href = "#";
+  const f = $("frame"); f.hidden = true; f.removeAttribute("src");
+  $("resultErr").textContent = job.error || "알 수 없는 오류";
+}
+
+$("btnTry").addEventListener("click", () => {
+  const f = $("frame");
+  if (f.hidden) {
+    f.src = f.dataset.url; f.hidden = false;
+    $("btnTry").textContent = "미리보기 닫기";
+  } else {
+    f.hidden = true; f.removeAttribute("src");
+    $("btnTry").textContent = "▶ Try this file";
+  }
+});
+
+/* ── 히스토리 ── */
+async function loadHistory() {
+  let items = [];
+  try {
+    const r = await fetch("/card_game/api/jobs?limit=20");
+    items = (await r.json()).items || [];
+  } catch (e) { return; }
+  const box = $("history");
+  box.innerHTML = "";
+  if (!items.length) { box.innerHTML = '<span class="empty">아직 생성 이력이 없습니다.</span>'; return; }
+  let runningJob = null;
+  for (const job of items) {
+    const row = document.createElement("div");
+    row.className = "hrow";
+    row.innerHTML =
+      `<span class="st ${job.status}">${job.status}</span>` +
+      `<span class="t">${esc(job.game_dir || "#" + job.id)}</span>` +
+      `<span class="m">${esc(job.title || "")} · ${esc((job.created_at || "").replace("T", " "))}</span>` +
+      `<span class="sp"></span>` +
+      (job.status === "done"
+        ? `<a href="${job.play_url}" target="_blank" rel="noopener">Try</a>` +
+          `<a href="${job.download_url}" download>Download</a>` : "");
+    if (job.status === "error") {
+      const err = document.createElement("div");
+      err.className = "herr";
+      err.textContent = job.error || "";
+      row.appendChild(err);
+    }
+    box.appendChild(row);
+    if (job.status === "running") runningJob = job;
+  }
+  // 페이지를 새로 열었는데 진행 중인 작업이 있으면 폴링 재개
+  if (runningJob && !pollTimer) {
+    $("progressPanel").hidden = false;
+    $("progressText").textContent = `생성 중… (${runningJob.game_dir || "#" + runningJob.id})`;
+    startPoll(runningJob.id);
+  }
+}
+
+$("rawText").addEventListener("input", refreshParse);
+$("btnGen").addEventListener("click", generate);
+loadHistory();
+refreshParse();
+</script>
+</body>
+</html>

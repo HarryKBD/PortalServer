@@ -239,6 +239,18 @@
       margin-bottom: 10px;
     }
 
+    /* ── Spike detection ── */
+    #spike-rule { float: right; font-weight: 400; text-transform: none; letter-spacing: 0; color: #9ca3af; }
+    .spike-status { padding: 10px 12px; border-radius: 8px; font-size: .88rem; font-weight: 600; margin-bottom: 8px; }
+    .spike-ok    { background: #ecfdf5; color: #047857; }
+    .spike-up    { background: #fee2e2; color: #b91c1c; }
+    .spike-down  { background: #dbeafe; color: #1d4ed8; }
+    .spike-mixed { background: #fef3c7; color: #92400e; }
+    .spike-item  { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+    .spike-item:last-child { border-bottom: none; }
+    .spike-time  { color: var(--muted); font-size: .76rem; }
+    .spike-delta { font-weight: 700; text-align: right; font-size: .9rem; white-space: nowrap; }
+
     /* ── Desktop tweaks ── */
     @media (min-width: 480px) {
       .range-card .big { font-size: 2.4rem; }
@@ -293,6 +305,13 @@
         </div>
       </div>
 
+      <!-- 급등·급락 감지 -->
+      <div class="card">
+        <div class="card-title">급등·급락 감지 <span id="spike-rule"></span></div>
+        <div id="spike-status" class="spike-status">불러오는 중…</div>
+        <div id="spike-list"></div>
+      </div>
+
       <!-- Today's chart -->
       <div class="card">
         <div class="card-title">오늘 환율 추이</div>
@@ -331,7 +350,7 @@
         </div>
       </div>
 
-      <button class="refresh-btn" onclick="loadData()">↻ &nbsp;새로고침</button>
+      <button class="refresh-btn" onclick="loadData(); loadSpikes()">↻ &nbsp;새로고침</button>
 
     </div><!-- /main-content -->
   </div><!-- /tab-usd -->
@@ -579,6 +598,44 @@
     }
   }
 
+  // ── Spike detection ──────────────────────────────────────────────────────
+  async function loadSpikes() {
+    const st   = document.getElementById('spike-status');
+    const list = document.getElementById('spike-list');
+    try {
+      const res = await fetch('/exchange_rate/api/spikes?days=7');
+      if (!res.ok) throw new Error(`서버 오류 (${res.status})`);
+      const d = await res.json();
+      document.getElementById('spike-rule').textContent =
+        `${d.config.window_min}분 창 · ${d.config.adaptive ? '적응형 4σ' : d.config.threshold_bp + 'bp'} · 최근 7일`;
+      if (!d.count) {
+        st.className = 'spike-status spike-ok';
+        st.textContent = '✓ 급변 없음 · 정상';
+        list.innerHTML = '';
+        return;
+      }
+      const cls = (d.count_up && d.count_down) ? 'spike-mixed'
+                : d.count_up ? 'spike-up' : 'spike-down';
+      st.className = 'spike-status ' + cls;
+      st.textContent = `최근 7일 ${d.count}건 · 급등 ${d.count_up} / 급락 ${d.count_down}`;
+      const sign = v => (v > 0 ? '+' : '') + v;
+      list.innerHTML = d.events.slice(0, 5).map(e => {
+        const c = e.direction === '급등' ? 'rise' : 'fall';
+        return `<div class="spike-item">
+          <div>
+            <span class="spike-time">${e.time.slice(5, 16)}</span>
+            <b class="${c}">${e.direction}</b>
+            <div class="spike-time" style="margin-top:2px">${e.base_price} → ${e.price} 원 · 기준 ${e.threshold_bp}bp${e.z != null ? ' · z ' + e.z : ''}</div>
+          </div>
+          <div class="spike-delta ${c}">${sign(e.delta_bp)}bp<br><span class="spike-time">${sign(e.delta_won)}원</span></div>
+        </div>`;
+      }).join('');
+    } catch (err) {
+      st.className = 'spike-status';
+      st.textContent = '감지 데이터 로드 실패: ' + err.message;
+    }
+  }
+
   // ── Global exchange rate ──────────────────────────────────────────────────
   const FLAG_MAP = {
     USD: '🇺🇸', EUR: '🇪🇺', JPY: '🇯🇵', GBP: '🇬🇧', CNY: '🇨🇳',
@@ -681,8 +738,9 @@
     }
   }
 
-  // Auto-load KRW/USD tab on page open
+  // Auto-load KRW/USD tab on page open (두 API 병렬 시작)
   loadData();
+  loadSpikes();
 </script>
 </body>
 </html>

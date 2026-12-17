@@ -27,6 +27,7 @@ from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field, field_validator
 
 from app import config_manager2 as cfg2
+from app import airport_data
 
 router = APIRouter(prefix="/flight_monitor2", tags=["flight_monitor2"])
 templates = Jinja2Templates(directory="app/templates")
@@ -104,7 +105,10 @@ async def list_page(request: Request):
     return templates.TemplateResponse(
         request,
         "flight_monitor2/index.html",
-        {"generated_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S")},
+        {
+            "generated_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+            "airports": airport_data.AIRPORTS,
+        },
     )
 
 

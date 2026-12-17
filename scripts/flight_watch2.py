@@ -42,23 +42,8 @@ except Exception:
     WEBHOOK_URL = None
 
 # 주요 공항코드 → 도시명 (한글). 없는 코드는 코드 그대로 표시.
-AIRPORT_CITY = {
-    "ICN": "인천", "GMP": "김포", "PUS": "부산", "CJU": "제주",
-    "YNT": "연태", "KWE": "구이양", "HRB": "할빈", "TAO": "청도",
-    "DLC": "대련", "SHE": "선양", "PEK": "베이징", "PKX": "베이징(대흥)",
-    "PVG": "상하이(푸동)", "SHA": "상하이(훙차오)", "CAN": "광저우",
-    "SZX": "선전", "CTU": "청두", "TFU": "청두", "XIY": "시안",
-    "CGO": "정저우", "WUH": "우한", "CSX": "창사", "NKG": "난징",
-    "HGH": "항저우", "NGB": "닝보", "XMN": "샤먼", "FOC": "푸저우",
-    "KWL": "계림", "KMG": "쿤밍", "LJG": "리장", "SYX": "산야",
-    "HAK": "하이커우", "CKG": "충칭", "URC": "우루무치",
-    "NRT": "도쿄(나리타)", "HND": "도쿄(하네다)", "KIX": "오사카",
-    "CTS": "삿포로", "FUK": "후쿠오카", "OKA": "오키나와",
-    "HAN": "하노이", "SGN": "호치민", "DAD": "다낭", "CXR": "나트랑",
-    "BKK": "방콕", "HKT": "푸껫", "HKG": "홍콩", "MFM": "마카오",
-    "TPE": "타이베이", "MNL": "마닐라", "CEB": "세부",
-    "SIN": "싱가포르", "KUL": "쿠알라룸푸르", "VVO": "블라디보스토크",
-}
+# 마스터 데이터는 app/airport_data.py 에서 관리 (웹 UI 자동완성과 공유)
+from app.airport_data import AIRPORT_CITY  # noqa: E402
 
 
 def _city(code: str) -> str:
