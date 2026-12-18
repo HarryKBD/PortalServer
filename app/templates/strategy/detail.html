@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{ data.name if data else '전략' }} · 전략 · Portal</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+                   "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+      background: linear-gradient(135deg, #1a1d2e 0%, #2a2f4a 100%);
+      color: #e8eaf2;
+      padding: 32px 20px 60px;
+    }
+    .wrap { max-width: 920px; margin: 0 auto; }
+    a.back {
+      display: inline-block;
+      margin-bottom: 24px;
+      color: #a9b4ff;
+      font-size: 13px;
+      text-decoration: none;
+    }
+    a.back:hover { text-decoration: underline; }
+    header { margin-bottom: 28px; }
+    h1 { margin: 0 0 6px; font-size: 28px; font-weight: 700; letter-spacing: -0.5px; }
+    .full-name { color: #a9b4ff; font-size: 14px; font-weight: 600; }
+    .desc { color: #9aa0b8; font-size: 14px; margin-top: 8px; line-height: 1.5; }
+    .card {
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 14px;
+      padding: 20px 22px;
+      margin-bottom: 16px;
+    }
+    .month-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+    .month-title { font-size: 18px; font-weight: 700; }
+    .decision { color: #9aa0b8; font-size: 12px; margin-left: 6px; font-weight: 400; }
+    .badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .badge.on  { background: rgba(16,185,129,0.15); color: #6ee7b7; }
+    .badge.off { background: rgba(239,68,68,0.15); color: #fca5a5; }
+    .section-label {
+      color: #9aa0b8;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      margin: 0 0 8px;
+    }
+    .holdings { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin-bottom: 16px; }
+    .holding {
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.07);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    .holding .sym { font-weight: 700; font-size: 14px; }
+    .holding .w { font-size: 20px; font-weight: 700; margin-top: 2px; color: #e8eaf2; }
+    .bar { height: 4px; border-radius: 999px; background: rgba(255,255,255,0.08); margin-top: 8px; overflow: hidden; }
+    .bar > span { display: block; height: 100%; background: #7c8cff; border-radius: 999px; }
+    .reasons { margin: 0; padding-left: 18px; color: #c6cbe0; font-size: 13px; line-height: 1.7; }
+    .reasons li::marker { color: #7c8cff; }
+    .meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      margin-top: 12px;
+      color: #9aa0b8;
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+    .returns {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .ret {
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 12px;
+      padding: 12px 14px;
+    }
+    .ret .k { color: #9aa0b8; font-size: 12px; }
+    .ret .v { font-size: 20px; font-weight: 700; margin-top: 3px; font-variant-numeric: tabular-nums; }
+    .ret .v.pos { color: #6ee7b7; }
+    .ret .v.neg { color: #fca5a5; }
+    .as-of { color: #6b7088; font-size: 11px; margin-bottom: 14px; }
+    .history-wrap {
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 12px;
+      overflow: hidden;
+      margin-bottom: 16px;
+    }
+    table.history { width: 100%; border-collapse: collapse; font-size: 13px; }
+    table.history th {
+      text-align: left;
+      color: #9aa0b8;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 9px 14px;
+      background: rgba(255,255,255,0.03);
+      border-bottom: 1px solid rgba(255,255,255,0.07);
+    }
+    table.history td {
+      padding: 8px 14px;
+      border-bottom: 1px solid rgba(255,255,255,0.05);
+      vertical-align: middle;
+    }
+    table.history tr:last-child td { border-bottom: none; }
+    table.history td.month-cell { font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    table.history td.regime-cell { white-space: nowrap; }
+    .h-holdings { display: flex; flex-wrap: wrap; gap: 4px 6px; }
+    .h-holding {
+      font-size: 12px;
+      font-weight: 600;
+      background: rgba(124,140,255,0.14);
+      border-radius: 6px;
+      padding: 2px 6px;
+      white-space: nowrap;
+    }
+    .h-holding.cash { background: rgba(148,163,184,0.16); color: #cbd5e1; }
+    .h-holding .h-score { color: #9aa0b8; font-weight: 500; margin-left: 2px; }
+    table.history td.signal-cell { white-space: nowrap; font-size: 12px; color: #9aa0b8; font-variant-numeric: tabular-nums; }
+    table.history td.signal-cell b { color: #c6cbe0; font-weight: 600; }
+    table.history .up { color: #6ee7b7; }
+    table.history .down { color: #fca5a5; }
+    .history-scroll { overflow-x: auto; }
+    table.annual {
+      width: 100%;
+      border-collapse: collapse;
+      font-variant-numeric: tabular-nums;
+      font-size: 13px;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 12px;
+      overflow: hidden;
+      margin-bottom: 16px;
+    }
+    table.annual th {
+      text-align: left;
+      color: #9aa0b8;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 9px 14px;
+      background: rgba(255,255,255,0.03);
+      border-bottom: 1px solid rgba(255,255,255,0.07);
+    }
+    table.annual td {
+      padding: 8px 14px;
+      border-bottom: 1px solid rgba(255,255,255,0.05);
+    }
+    table.annual tr:last-child td { border-bottom: none; }
+    table.annual td.year-cell { font-weight: 600; }
+    table.annual td.num-cell { text-align: right; font-weight: 600; white-space: nowrap; }
+    table.annual td.num-cell.pos { color: #6ee7b7; }
+    table.annual td.num-cell.neg { color: #fca5a5; }
+    table.annual th.right, table.annual th.group { text-align: right; }
+    table.annual th.group { border-left: 1px solid rgba(255,255,255,0.06); }
+    table.annual td.num-cell { border-left: 1px solid rgba(255,255,255,0.04); }
+    .annual-scroll { overflow-x: auto; margin-bottom: 16px; }
+    .annual-note { color: #6b7088; font-size: 11px; margin: -10px 0 16px; }
+    .methodology {
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 12px;
+      padding: 16px 20px;
+      margin-bottom: 16px;
+    }
+    .method-section { margin-bottom: 14px; }
+    .method-section:last-child { margin-bottom: 0; }
+    .method-section h3 {
+      margin: 0 0 6px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #e8eaf2;
+    }
+    .method-section ul {
+      margin: 0;
+      padding-left: 18px;
+      color: #c6cbe0;
+      font-size: 13px;
+      line-height: 1.7;
+    }
+    .method-section li::marker { color: #7c8cff; }
+    .error {
+      background: rgba(239,68,68,0.12);
+      border: 1px solid rgba(239,68,68,0.3);
+      color: #fca5a5;
+      border-radius: 10px;
+      padding: 14px 16px;
+      font-size: 14px;
+    }
+    .updated { color: #6b7088; font-size: 12px; margin-top: 20px; text-align: center; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <a class="back" href="/strategy/">← 전략 목록</a>
+
+    {% if error %}
+      <header>
+        <h1>전략</h1>
+      </header>
+      <div class="error">{{ error }}</div>
+    {% else %}
+      <header>
+        <h1>{{ data.name }} <span class="full-name">{{ data.full_name }}</span></h1>
+        <div class="desc">{{ data.description }}</div>
+      </header>
+
+      <p class="section-label">전략 설명</p>
+      <div class="methodology">
+        {% for sec in data.methodology %}
+        <div class="method-section">
+          <h3>{{ sec.title }}</h3>
+          <ul>
+            {% for item in sec["items"] %}
+            <li>{{ item }}</li>
+            {% endfor %}
+          </ul>
+        </div>
+        {% endfor %}
+      </div>
+
+      <p class="section-label">최근 수익률</p>
+      <div class="returns">
+        {% for r in data.returns %}
+        <div class="ret">
+          <div class="k">{{ r.label }}</div>
+          {% if r.value is not none %}
+          <div class="v {{ 'pos' if r.value >= 0 else 'neg' }}">{{ '%+.2f' % (r.value * 100) }}%</div>
+          {% else %}
+          <div class="v">—</div>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+      <div class="as-of">
+        기준일 {{ data.as_of }} 접속 · 반영 데이터 {{ data.data_through }} 종가
+      </div>
+
+      <p class="section-label">최근 10년 연도별 실적</p>
+      <div class="annual-scroll">
+        <table class="annual">
+          <thead>
+            <tr>
+              <th>연도</th>
+              <th class="group" colspan="2">{{ data.name }}</th>
+              <th class="group" colspan="2">SPY</th>
+              <th class="group" colspan="2">QQQ</th>
+            </tr>
+            <tr>
+              <th></th>
+              <th class="right">수익률</th>
+              <th class="right">최저 수익률</th>
+              <th class="right">수익률</th>
+              <th class="right">최저 수익률</th>
+              <th class="right">수익률</th>
+              <th class="right">최저 수익률</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for a in data.annual %}
+            {% set st = a.strategy %}
+            {% set sp = a.spy %}
+            {% set qq = a.qqq %}
+            <tr>
+              <td class="year-cell">{{ a.year }}{% if a.is_current %} <span class="decision">(진행 중)</span>{% endif %}</td>
+              <td class="num-cell {{ 'pos' if st['return'] >= 0 else 'neg' }}">{{ '%+.2f' % (st['return'] * 100) }}%</td>
+              {% if st['min_return'] is not none %}
+              <td class="num-cell {{ 'pos' if st['min_return'] >= 0 else 'neg' }}">{{ '%+.2f' % (st['min_return'] * 100) }}%</td>
+              {% else %}
+              <td class="num-cell">—</td>
+              {% endif %}
+              {% for b in [sp, qq] %}
+              {% if b %}
+              <td class="num-cell {{ 'pos' if b['return'] >= 0 else 'neg' }}">{{ '%+.2f' % (b['return'] * 100) }}%</td>
+              <td class="num-cell {{ 'pos' if b['min_return'] >= 0 else 'neg' }}">{{ '%+.2f' % (b['min_return'] * 100) }}%</td>
+              {% else %}
+              <td class="num-cell">—</td>
+              <td class="num-cell">—</td>
+              {% endif %}
+              {% endfor %}
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="annual-note">
+        모든 수익률·최저 수익률은 매년 1월 1일(전년도 마지막 종가) 기준이며, 진행 중인 해는 {{ data.as_of }} 기준입니다.
+        최저 수익률은 그해 1월 기준 누적 수익률이 가장 낮았던 시점의 수익률입니다.
+      </div>
+
+      <p class="section-label">최근 {{ data.history | length }}개월 보유 히스토리</p>
+      <div class="history-wrap history-scroll">
+        <table class="history">
+          <thead>
+            <tr>
+              <th>보유월</th>
+              <th>국면</th>
+              <th>보유 종목 (비중)</th>
+              {% for col in data.history_columns %}
+              <th>{{ col }}</th>
+              {% endfor %}
+            </tr>
+          </thead>
+          <tbody>
+            {% for h in data.history %}
+            <tr>
+              <td class="month-cell">{{ h.month }}</td>
+              <td class="regime-cell">
+                <span class="badge {{ 'on' if h.risk_on else 'off' }}">{{ h.regime }}</span>
+              </td>
+              <td>
+                <div class="h-holdings">
+                  {% for x in h.holdings %}
+                  <span class="h-holding {{ 'cash' if x.symbol == 'CASH' else '' }}">{{ x.label }} {{ '%g' % (x.weight | round(1)) }}%{% if x.score is not none %}<span class="h-score">{{ x.score_label }} {{ '%+.1f' % (x.score * 100) }}%</span>{% endif %}</span>
+                  {% endfor %}
+                </div>
+              </td>
+              {% for s in h.signals %}
+              <td class="signal-cell">
+                {{ s.value }}
+                <span class="{{ s.cls }}">{{ s.arrow }}</span>
+              </td>
+              {% endfor %}
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="updated">
+        데이터: Portal 전략 DB (strategy.db) · 마지막 보유월 {{ data.source_updated }}
+      </div>
+    {% endif %}
+  </div>
+</body>
+</html>

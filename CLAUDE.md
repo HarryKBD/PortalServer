@@ -35,6 +35,9 @@ PortalServer/
 │   ├── flight_watch2.sh     # cron용 래퍼 (flights2.yaml 활성 여정 일괄 스캔)
 │   └── show_exchange_st.py  # Streamlit 환율 대시보드 (독립, 참조 없음)
 └── app/
+    ├── laa_engine.py        # LAA 전략 계산 엔진 (strategy.db 기반)
+    ├── haa_engine.py        # HAA(Keller 13612U, TIP canary) 전략 계산 엔진 (strategy.db 기반)
+    ├── vdm_engine.py        # 변형 듀얼 모멘텀(VDM) 전략 계산 엔진 (strategy.db 기반)
     ├── config_manager.py    # flights.yaml CRUD (flock + 원자적 쓰기)
     ├── config_manager2.py   # flights2.yaml CRUD (flock + 원자적 쓰기)
     ├── routers/
@@ -47,6 +50,7 @@ PortalServer/
     ├── static/              # 정적 파일 (sortable.min.js)
     └── data/
         ├── flights.db       # 항공 관측/스캔 이력 (observations, scans, journey_scans)
+        ├── strategy.db      # 전략 공용 시장/매크로 DB (assets, daily_prices, macro_observations, cash_rates)
         ├── card_games.db    # 카드게임 생성 job 이력
         ├── card_games/      # 생성된 단일 HTML 게임 (job_id/game.html)
         └── stock_all.db     # 기타 데이터

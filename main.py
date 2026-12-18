@@ -4,7 +4,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from fastapi.middleware.gzip import GZipMiddleware
 
-from app.routers import card_game, doddle, exchange_rate, flight_monitor, flight_monitor2
+from app.routers import card_game, doddle, exchange_rate, flight_monitor, flight_monitor2, strategy
 
 app = FastAPI(title="Portal API", version="1.0.0")
 
@@ -23,6 +23,7 @@ app.include_router(doddle.router)
 app.include_router(exchange_rate.router)
 app.include_router(flight_monitor.router)
 app.include_router(flight_monitor2.router)
+app.include_router(strategy.router)
 
 
 @app.get("/", response_class=HTMLResponse)

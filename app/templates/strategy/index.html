@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>전략 · Portal</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+                   "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+      background: linear-gradient(135deg, #1a1d2e 0%, #2a2f4a 100%);
+      color: #e8eaf2;
+      padding: 32px 20px 60px;
+    }
+    .wrap { max-width: 960px; margin: 0 auto; }
+    a.back {
+      display: inline-block;
+      margin-bottom: 24px;
+      color: #a9b4ff;
+      font-size: 13px;
+      text-decoration: none;
+    }
+    a.back:hover { text-decoration: underline; }
+    header { margin-bottom: 24px; }
+    h1 { margin: 0 0 6px; font-size: 28px; font-weight: 700; letter-spacing: -0.5px; }
+    .sub { color: #9aa0b8; font-size: 14px; }
+
+    a.card {
+      display: block;
+      width: 100%;
+      margin-bottom: 14px;
+      padding: 18px 20px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 14px;
+      text-decoration: none;
+      color: inherit;
+      transition: transform .15s ease, background .15s ease, border-color .15s ease;
+    }
+    a.card:hover {
+      transform: translateY(-2px);
+      background: rgba(255,255,255,0.07);
+      border-color: rgba(255,255,255,0.18);
+    }
+    .card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 2px;
+    }
+    .card h2 { margin: 0; font-size: 18px; font-weight: 700; }
+    .full-name { color: #9aa0b8; font-size: 12px; margin-bottom: 10px; }
+    .desc { color: #c6cbe0; font-size: 13px; line-height: 1.5; margin: 0; }
+    .badge {
+      display: inline-block;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .badge.on  { background: rgba(16,185,129,0.15); color: #6ee7b7; }
+    .badge.off { background: rgba(239,68,68,0.15); color: #fca5a5; }
+
+    .months {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 14px;
+    }
+    .month {
+      display: grid;
+      grid-template-columns: 190px minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 12px;
+      background: rgba(255,255,255,0.035);
+      border: 1px solid rgba(255,255,255,0.06);
+      border-radius: 8px;
+      padding: 7px 12px;
+      min-width: 0;
+    }
+    .month-head {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      white-space: nowrap;
+    }
+    .month-label { font-size: 13px; font-weight: 700; }
+    .holdings {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px 6px;
+      min-width: 0;
+    }
+    .holding {
+      font-size: 12px;
+      font-weight: 600;
+      color: #e8eaf2;
+      background: rgba(124,140,255,0.14);
+      border-radius: 6px;
+      padding: 2px 6px;
+      white-space: nowrap;
+    }
+    .signals {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      color: #9aa0b8;
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.4;
+      white-space: nowrap;
+    }
+    .signals b { color: #c6cbe0; font-weight: 600; }
+    .signals .up { color: #6ee7b7; }
+    .signals .down { color: #fca5a5; }
+    .card-foot { color: #6b7088; font-size: 11px; margin-top: 12px; }
+
+    @media (max-width: 760px) {
+      .month { grid-template-columns: 1fr; gap: 6px; align-items: start; }
+      .signals { flex-wrap: wrap; gap: 4px 12px; white-space: normal; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <a class="back" href="/">← Portal</a>
+    <header>
+      <h1>전략</h1>
+      <div class="sub">전략을 선택하면 상세 정보를 확인할 수 있습니다.</div>
+    </header>
+
+    {% for c in cards %}
+    <a class="card" href="/strategy/{{ c.id }}">
+      <div class="card-top">
+        <h2>{{ c.name }}</h2>
+        {% if c.regime %}
+        <span class="badge {{ 'on' if c.risk_on else 'off' }}">{{ c.regime }}</span>
+        {% endif %}
+      </div>
+      <div class="full-name">{{ c.full_name }} · {{ c.description }}</div>
+
+      {% if c.months %}
+      <div class="months">
+        {% for m in c.months %}
+        <div class="month">
+          <div class="month-head">
+            <span class="month-label">{{ m.month }}</span>
+            <span class="badge {{ 'on' if m.risk_on else 'off' }}">{{ m.regime }}</span>
+          </div>
+          <div class="holdings">
+            {% for h in m.holdings %}
+            <span class="holding">{{ h.label }} {{ '%g' % (h.weight | round(1)) }}%</span>
+            {% endfor %}
+          </div>
+          <div class="signals">
+            {% for s in m.signals %}
+            <span>{{ s.label }} <b>{{ s.value }}</b>
+              <span class="{{ s.cls }}">{{ s.arrow }}</span>
+            </span>
+            {% endfor %}
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% elif c.error %}
+      <div class="card-foot">데이터 오류</div>
+      {% endif %}
+    </a>
+    {% endfor %}
+  </div>
+</body>
+</html>
